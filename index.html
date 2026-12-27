@@ -184,7 +184,8 @@
         if (!selectedTime || !name || !phone) return alert('لطفاً ساعت، نام و شماره تماس را کامل کنید.');
 
         const { error } = await db.from('mobin_appointments').insert([{ day, time: selectedTime, name, phone }]);
-        if (error) return alert('خطا در ثبت نوبت! اینترنت یا تنظیمات را بررسی کنید.');
+        if (error) return alert('خطای دقیق: ' + error.message);
+
 
         document.getElementById('client-name').value = '';
         document.getElementById('client-phone').value = '';
