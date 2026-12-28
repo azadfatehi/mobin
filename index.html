@@ -387,6 +387,54 @@
         closeAdminPicker();
         loadAdminPanel();
     }
+    let admTargetId = null, admSelDate = '', admSelTime = '', admPickedMap = {};
+
+    function openAdminPicker(appId) {
+        admTargetId = appId;
+        admSelDate = ''; admSelTime = '';
+        document.getElementById('admin-picker-box').classList.remove('hidden');
+        document.getElementById('admin-picker-box').scrollIntoView({ behavior: 'smooth' });
+
+        const calBox = document.getElementById('adm-cal-days');
+        calBox.innerHTML = '';
+        const fullFmt = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        const dayFmt = new Intl.DateTimeFormat('fa-IR', { day: 'numeric' });
+        const monthFmt = new Intl.DateTimeFormat('fa-IR', { month: 'long', year: 'numeric' });
+        document.getElementById('adm-month-title').textContent = monthFmt.format(new Date());
+
+        ['ش','ی','د','س','چ','پ','ج'].forEach(w => {
+            const h = document.createElement('div'); h.style.fontWeight = 'bold'; h.textContent = w; calBox.appendChild(h);
+        });
+        const empty = (new Date().getDay() + 1) % 7;
+        for (let e = 0; e < empty; e++) calBox.appendChild(document.createElement('div'));
+
+        for (let i = 0; i < 30; i++) {
+            const d = new Date(); d.setDate(d.getDate() + i);
+            const fText = fullFmt.format(d);
+            const isOff = (d.getDay() === 4 || d.getDay() === 5);
+            const cell = document.createElement('div');
+            cell.className = 'cal-cell' + (isOff ? ' off' : '');
+            cell.textContent = dayFmt.format(d);
+            if (!isOff) {
+                cell.onclick = function() {
+                    document.querySelectorAll('#adm-cal-days .cal-cell').forEach(c => c.classList.remove('sel'));
+                    cell.classList.add('sel'); admSelDate = fText; loadAdminTimes();
+                };
+                if (!admSelDate) { cell.classList.add('sel'); admSelDate = fText; }
+            }
+            calBox.appendChild(cell);
+        }
+        loadAdminTimes();
+    }
+
+    async function sendFeedback() {
+        const msg = document.getElementById('fb-text').value.trim();
+        if (!msg) return alert('لطفاً متن نظر خود را بنویسید.');
+        const { error } = await db.from('mobin_feedback').insert([{ user_name: currentUser.full_name, message: msg }]);
+        if (error) return alert('خطا در ارسال نظر: ' + error.message);
+        alert('✅ نظر شما با موفقیت برای مدیریت مرکز مبین ارسال شد.');
+        document.getElementById('fb-text').value = '';
+    }
 
     function closeAdminPicker() { document.getElementById('admin-picker-box').classList.add('hidden'); }
     async function loadAdminTimes() {
