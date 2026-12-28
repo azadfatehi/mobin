@@ -474,13 +474,14 @@
 
     let adminAppsCache = {};
 
+    let adminAppsCache = {};
+
     async function loadAdminPanel() {
         const list = document.getElementById('admin-list');
         list.innerHTML = 'در حال دریافت اطلاعات...';
         const { data: apps, error } = await db.from('mobin_appointments').select('*').order('id', { ascending: true });
         if (error) { list.innerHTML = 'خطا: ' + error.message; return; }
 
-        // شماره‌گذاری جلسات هر مراجعه‌کننده بر اساس کد ملی به ترتیب تاریخ ثبت
         const sessionCounter = {};
         (apps || []).forEach(item => {
             const key = item.national_id || item.phone;
@@ -503,34 +504,41 @@
             const c = document.createElement('div');
             c.className = 'card';
             if (adminCurrentTab === 'pending') {
-                c.innerHTML = '<strong>' + a.name + '</strong> <small>(کد ملی: ' + (a.national_id || '-') + ' | 📞 ' + a.phone + ')</small><br>' +
-                              '<span class="badge" style="margin-top:5px;">📅 ' + a.day + ' - ' + a.time + '</span>' +
-                              '<p style="margin:6px 0;"><strong>بابت:</strong> ' + (a.reason || '-') + '</p>' +
-                              '<button id="nv-date-btn-' + a.id + '" class="btn btn-outline" style="padding:6px; font-size:0.8rem; margin-bottom:6px;" onclick="openAdminPicker(' + a.id + ')">📅 تعیین تاریخ/ساعت نوبت بعدی (اختیاری)</button>' +
-                              '<input type="text" id="nv-' + a.id + '" placeholder="پیام یا شرح نوبت بعدی برای کارتابل مراجعه‌کننده...">' +
-                              '<div style="display:flex; gap:6px; margin-top:6px;">' +
-                              '<button class="btn" style="padding:6px; font-size:0.8rem; background:#16a34a;" onclick="approveAndNext(' + a.id + ')">✅ تایید نوبت و انتقال به سوابق</button>' +
-                              '<button class="btn" style="padding:6px; font-size:0.8rem; background:#ef4444;" onclick="delApp(' + a.id + ')">رد / حذف</button></div>';
+                c.innerHTML = `<strong>${a.name}</strong> <small>(کد ملی: ${a.national_id || '-'} | 📞 ${a.phone})</small><br>
+                    <span class="badge" style="margin-top:5px;">📅 ${a.day} - ${a.time}</span>
+                    <p style="margin:6px 0;"><strong>بابت:</strong> ${a.reason || '-'}</p>
+                    <button id="nv-date-btn-${a.id}" class="btn btn-outline" style="padding:6px; font-size:0.8rem; margin-bottom:6px;" onclick="openAdminPicker(${a.id})">📅 تعیین تاریخ/ساعت نوبت بعدی (اختیاری)</button>
+                    <input type="text" id="nv-${a.id}" placeholder="پیام یا شرح نوبت بعدی برای کارتابل مراجعه‌کننده...">
+                    <div style="display:flex; gap:6px; margin-top:6px;">
+                        <button class="btn" style="padding:6px; font-size:0.8rem; background:#16a34a;" onclick="approveAndNext(${a.id})">✅ تایید نوبت و انتقال به سوابق</button>
+                        <button class="btn" style="padding:6px; font-size:0.8rem; background:#ef4444;" onclick="delApp(${a.id})">رد / حذف</button>
+                    </div>`;
             } else {
-                c.innerHTML = '<div class="card-top"><div><strong>' + a.name + '</strong> <span class="badge" style="background:#e0e7ff;color:#1e40af;">جلسه ' + a.session_num + '</span><br>' +
-                              '<small>کد ملی: ' + (a.national_id || '-') + ' | 📅 ' + a.day + ' (' + a.time + ')</small></div>' +
-                              '<button class="card-ham-btn" onclick="toggleCardMenu(' + a.id + ')">☰</button>' +
-                              '<div id="cmenu-' + a.id + '" class="card-menu hidden">' +
-                              '<div onclick="openCardSub(' + a.id + ', \'next\')">📅 ۱- ثبت نوبت بعدی</div>' +
-                              '<div onclick="openCardSub(' + a.id + ', \'hist\')">📂 ۲- سوابق و گزارش جلسه</div>' +
-                              '<div onclick="openCardSub(' + a.id + ', \'msg\')">💬 ۳- شرح و توضیح برای مراجعه‌کننده</div>' +
-                              '<div onclick="window.location.href=\'tel:' + a.phone + '\'">📞 ۴- تماس با مراجعه‌کننده (' + a.phone + ')</div></div></div>' +
-                              '<div id="csub-' + a.id + '-next" class="sub-box hidden">' +
-                              '<button id="nv-date-btn-' + a.id + '" class="btn btn-outline" style="padding:6px;font-size:0.8rem;" onclick="openAdminPicker(' + a.id + ')">انتخاب تاریخ و ساعت از تقویم</button>' +
-                              '<input type="text" id="nv-' + a.id + '" placeholder="توضیح نوبت بعدی..." style="margin-top:5px;">' +
-                              '<button class="btn" style="padding:6px;font-size:0.8rem;" onclick="bookNextFromHist(' + a.id + ')">ثبت نوبت بعدی</button></div>' +
-                              '<div id="csub-' + a.id + '-hist" class="sub-box hidden">' +
-                              '<label style="font-size:0.8rem;color:#0f766e;">گزارش جلسه ' + a.session_num + ' (بابت: ' + (a.reason || '-') + '):</label>' +
-                              '<input type="text" id="snote-' + a.id + '" value="' + (a.session_note || '') + '" placeholder="شرح اتفاقات این جلسه...">' +
-                              '<button class="btn" style="padding:6px;font-size:0.8rem;" onclick="saveSessionNote(' + a.id + ')">ذخیره گزارش جلسه</button></div>' +
-                              '<div id="csub-' + a.id + '-msg" class="sub-box hidden">' +
-                              '<input type="text" id="cmsg-' + a.id + '" value="' + (a.next_visit || '') + '" placeholder="متن توضیح برای نمایش در کارتابل مراجعه‌کننده...">' +
-                              '<button class="btn" style="padding:6px;font-size:0.8rem;" onclick="sendMsgToUser(' + a.id + ')">ارسال به کارتابل مراجعه‌کننده</button></div>';
+                c.innerHTML = `<div class="card-top">
+                        <div><strong>${a.name}</strong> <span class="badge" style="background:#e0e7ff;color:#1e40af;">جلسه ${a.session_num}</span><br>
+                        <small>کد ملی: ${a.national_id || '-'} | 📅 ${a.day} (${a.time})</small></div>
+                        <button class="card-ham-btn" onclick="toggleCardMenu(${a.id})">☰</button>
+                        <div id="cmenu-${a.id}" class="card-menu hidden">
+                            <div onclick="openCardSub(${a.id}, 'next')">📅 ۱- ثبت نوبت بعدی</div>
+                            <div onclick="openCardSub(${a.id}, 'hist')">📂 ۲- سوابق و گزارش جلسه</div>
+                            <div onclick="openCardSub(${a.id}, 'msg')">💬 ۳- شرح و توضیح برای مراجعه‌کننده</div>
+                            <div onclick="location.href='tel:${a.phone}'">📞 ۴- تماس سریع (${a.phone})</div>
+                        </div>
+                    </div>
+                    <div id="csub-${a.id}-next" class="sub-box hidden">
+                        <button id="nv-date-btn-${a.id}" class="btn btn-outline" style="padding:6px;font-size:0.8rem;" onclick="openAdminPicker(${a.id})">انتخاب تاریخ و ساعت از تقویم</button>
+                        <input type="text" id="nv-${a.id}" placeholder="توضیح نوبت بعدی..." style="margin-top:5px;">
+                        <button class="btn" style="padding:6px;font-size:0.8rem;" onclick="bookNextFromHist(${a.id})">ثبت نوبت بعدی</button>
+                    </div>
+                    <div id="csub-${a.id}-hist" class="sub-box hidden">
+                        <label style="font-size:0.8rem;color:#0f766e;">گزارش جلسه ${a.session_num} (بابت: ${a.reason || '-'}):</label>
+                        <input type="text" id="snote-${a.id}" value="${a.session_note || ''}" placeholder="شرح اتفاقات این جلسه...">
+                        <button class="btn" style="padding:6px;font-size:0.8rem;" onclick="saveSessionNote(${a.id})">ذخیره گزارش جلسه</button>
+                    </div>
+                    <div id="csub-${a.id}-msg" class="sub-box hidden">
+                        <input type="text" id="cmsg-${a.id}" value="${a.next_visit || ''}" placeholder="متن توضیح برای نمایش در کارتابل مراجعه‌کننده...">
+                        <button class="btn" style="padding:6px;font-size:0.8rem;" onclick="sendMsgToUser(${a.id})">ارسال به کارتابل مراجعه‌کننده</button>
+                    </div>`;
             }
             list.appendChild(c);
         });
