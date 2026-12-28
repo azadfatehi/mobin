@@ -166,10 +166,16 @@
 
     <!-- پنل اختصاصی مدیر مرکز -->
     <!-- پنل اختصاصی مدیر مرکز -->
+    <!-- پنل اختصاصی مدیر مرکز -->
     <div id="sec-admin-panel" class="content hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <h3 style="margin:0;">کارتابل مدیریت مراجعین</h3>
+            <h3 style="margin:0;">کارتابل مدیریت مرکز مبین</h3>
             <button onclick="logout()" style="background:#ef4444; color:#fff; border:none; padding:5px 10px; border-radius:6px; cursor:pointer;">خروج</button>
+        </div>
+
+        <div style="display:flex; gap:6px; margin-bottom:12px;">
+            <button id="adm-tab-new" class="btn" style="margin:0; padding:8px; font-size:0.85rem;" onclick="switchAdminTab('pending')">نوبت‌های در انتظار تایید</button>
+            <button id="adm-tab-hist" class="btn btn-outline" style="margin:0; padding:8px; font-size:0.85rem;" onclick="switchAdminTab('approved')">سوابق و پرونده مراجعین</button>
         </div>
 
         <!-- تقویم مشترک مدیر برای تعیین نوبت بعدی -->
@@ -184,6 +190,10 @@
                 <div class="time-side" id="adm-time-list"></div>
             </div>
             <button class="btn" style="padding:7px; margin-top:8px; font-size:0.85rem;" onclick="confirmAdminDate()">تایید تاریخ و ساعت انتخابی</button>
+        </div>
+
+        <div id="adm-search-box" class="form-group hidden">
+            <input type="tel" id="adm-search-nid" oninput="loadAdminPanel()" placeholder="🔍 جستجو در سوابق بر اساس کد ملی...">
         </div>
 
         <div id="admin-list"></div>
@@ -348,8 +358,15 @@
         apps.forEach(a => {
             const c = document.createElement('div');
             c.className = 'card';
+            const isApproved = (a.status === 'approved');
             const isManagerVisit = (a.reason === 'نوبت بعدی (تعیین توسط مدیر)');
-            let html = '<span class="badge"' + (isManagerVisit ? ' style="background:#dcfce7; color:#166534;"' : '') + '>📅 ' + a.day + ' - ساعت ' + a.time + '</span>' +
+            
+            const statusBadge = isApproved 
+                ? '<span class="badge" style="background:#dcfce7; color:#166534;">✅ تایید شد (منتظر حضور شما هستیم)</span>'
+                : '<span class="badge" style="background:#fef3c7; color:#92400e;">⏳ در انتظار تایید مدیر</span>';
+
+            let html = '<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px;">' +
+                       '<span class="badge">📅 ' + a.day + ' - ساعت ' + a.time + '</span>' + statusBadge + '</div>' +
                        '<p style="margin:8px 0 4px;"><strong>' + (isManagerVisit ? '📌 نوع نوبت:' : 'علت مراجعه:') + '</strong> ' + (a.reason || '-') + '</p>';
             
             if (a.next_visit) {
@@ -361,78 +378,14 @@
         });
     }
 
-    async function sendFeedback() {
-        const msg = document.getElementById('fb-text').value.trim();
-        if (!msg) return alert('لطفاً متن نظر خود را بنویسید.');
-        const { error } = await db.from('mobin_feedback').insert([{ user_name: currentUser.full_name, message: msg }]);
-        if (error) return alert('خطا در ارسال نظر: ' + error.message);
-        alert('✅ نظر شما با موفقیت برای مدیریت مرکز مبین ارسال شد.');
-        document.getElementById('fb-text').value = '';
-    }
-
-    async function loadAdminTimes() {
-        const tBox = document.getElementById('adm-time-list');
-        tBox.innerHTML = '...'; admSelTime = '';
-        const { data: apps } = await db.from('mobin_appointments').select('time').eq('day', admSelDate);
-        tBox.innerHTML = '';
-        hours.forEach(h => {
-            const booked = (apps || []).some(a => a.time === h);
-            const item = document.createElement('div');
-            item.className = 'time-item' + (booked ? ' booked' : '');
-            item.textContent = h;
-            if (!booked) item.onclick = function() {
-                document.querySelectorAll('#adm-time-list .time-item').forEach(x => x.classList.remove('sel'));
-                item.classList.add('sel'); admSelTime = h;
-            };
-            tBox.appendChild(item);
-        });
-    }
-
-    function confirmAdminDate() {
-        if (!admSelDate || !admSelTime) return alert('لطفاً روز و ساعت را از تقویم انتخاب کنید.');
-        admPickedMap[admTargetId] = { day: admSelDate, time: admSelTime };
-        document.getElementById('nv-date-btn-' + admTargetId).textContent = '📅 ' + admSelDate + ' - ' + admSelTime;
+    let adminCurrentTab = 'pending';
+    function switchAdminTab(tab) {
+        adminCurrentTab = tab;
+        document.getElementById('adm-tab-new').className = tab === 'pending' ? 'btn' : 'btn btn-outline';
+        document.getElementById('adm-tab-hist').className = tab === 'approved' ? 'btn' : 'btn btn-outline';
+        document.getElementById('adm-search-box').classList.toggle('hidden', tab !== 'approved');
         closeAdminPicker();
-    }
-
-    let admTargetId = null, admSelDate = '', admSelTime = '', admPickedMap = {};
-
-    function openAdminPicker(appId) {
-        admTargetId = appId;
-        admSelDate = ''; admSelTime = '';
-        document.getElementById('admin-picker-box').classList.remove('hidden');
-        document.getElementById('admin-picker-box').scrollIntoView({ behavior: 'smooth' });
-
-        const calBox = document.getElementById('adm-cal-days');
-        calBox.innerHTML = '';
-        const fullFmt = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-        const dayFmt = new Intl.DateTimeFormat('fa-IR', { day: 'numeric' });
-        const monthFmt = new Intl.DateTimeFormat('fa-IR', { month: 'long', year: 'numeric' });
-        document.getElementById('adm-month-title').textContent = monthFmt.format(new Date());
-
-        ['ش','ی','د','س','چ','پ','ج'].forEach(w => {
-            const h = document.createElement('div'); h.style.fontWeight = 'bold'; h.textContent = w; calBox.appendChild(h);
-        });
-        const empty = (new Date().getDay() + 1) % 7;
-        for (let e = 0; e < empty; e++) calBox.appendChild(document.createElement('div'));
-
-        for (let i = 0; i < 30; i++) {
-            const d = new Date(); d.setDate(d.getDate() + i);
-            const fText = fullFmt.format(d);
-            const isOff = (d.getDay() === 4 || d.getDay() === 5);
-            const cell = document.createElement('div');
-            cell.className = 'cal-cell' + (isOff ? ' off' : '');
-            cell.textContent = dayFmt.format(d);
-            if (!isOff) {
-                cell.onclick = function() {
-                    document.querySelectorAll('#adm-cal-days .cal-cell').forEach(c => c.classList.remove('sel'));
-                    cell.classList.add('sel'); admSelDate = fText; loadAdminTimes();
-                };
-                if (!admSelDate) { cell.classList.add('sel'); admSelDate = fText; }
-            }
-            calBox.appendChild(cell);
-        }
-        loadAdminTimes();
+        loadAdminPanel();
     }
 
     function closeAdminPicker() { document.getElementById('admin-picker-box').classList.add('hidden'); }
@@ -463,50 +416,74 @@
 
     async function loadAdminPanel() {
         const list = document.getElementById('admin-list');
-        list.innerHTML = 'در حال دریافت لیست مراجعین...';
-        const { data: apps, error } = await db.from('mobin_appointments').select('*').order('id', { ascending: false });
+        list.innerHTML = 'در حال دریافت اطلاعات...';
+        let query = db.from('mobin_appointments').select('*').eq('status', adminCurrentTab).order('id', { ascending: false });
+
+        if (adminCurrentTab === 'approved') {
+            const searchNid = document.getElementById('adm-search-nid').value.trim();
+            if (searchNid) query = query.ilike('national_id', '%' + searchNid + '%');
+        }
+
+        const { data: apps, error } = await query;
         if (error) { list.innerHTML = 'خطا: ' + error.message; return; }
-        if (!apps || !apps.length) { list.innerHTML = '<div class="card">نوبتی ثبت نشده است.</div>'; return; }
+        if (!apps || !apps.length) {
+            list.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">موردی در این بخش یافت نشد.</div>';
+            return;
+        }
 
         list.innerHTML = '';
         apps.forEach(a => {
             const c = document.createElement('div');
             c.className = 'card';
-            c.innerHTML = '<strong>' + a.name + '</strong> <small>(کد ملی: ' + (a.national_id || '-') + ' | 📞 ' + a.phone + ')</small><br>' +
-                          '<span class="badge" style="margin-top:5px;">📅 ' + a.day + ' - ' + a.time + '</span>' +
-                          '<p style="margin:6px 0;"><strong>بابت:</strong> ' + (a.reason || '-') + '</p>' +
-                          '<button id="nv-date-btn-' + a.id + '" class="btn btn-outline" style="padding:6px; font-size:0.8rem; margin-bottom:6px;" onclick="openAdminPicker(' + a.id + ')">📅 انتخاب تاریخ و ساعت نوبت بعدی از تقویم</button>' +
-                          '<input type="text" id="nv-' + a.id + '" value="' + (a.next_visit || '') + '" placeholder="شرح و توضیحات برای کارتابل مراجعه‌کننده...">' +
-                          '<div style="display:flex; gap:6px; margin-top:6px;">' +
-                          '<button class="btn" style="padding:6px; font-size:0.8rem;" onclick="saveNextVisit(' + a.id + ', \'' + a.name + '\', \'' + a.phone + '\', \'' + (a.national_id || '') + '\')">ثبت و ارسال به کارتابل</button>' +
-                          '<button class="btn" style="padding:6px; font-size:0.8rem; background:#ef4444;" onclick="delApp(' + a.id + ')">حذف نوبت</button></div>';
+            let html = '<strong>' + a.name + '</strong> <small>(کد ملی: ' + (a.national_id || '-') + ' | 📞 ' + a.phone + ')</small><br>' +
+                       '<span class="badge" style="margin-top:5px;">📅 ' + a.day + ' - ' + a.time + '</span>' +
+                       '<p style="margin:6px 0;"><strong>بابت:</strong> ' + (a.reason || '-') + '</p>';
+
+            if (adminCurrentTab === 'pending') {
+                html += '<button id="nv-date-btn-' + a.id + '" class="btn btn-outline" style="padding:6px; font-size:0.8rem; margin-bottom:6px;" onclick="openAdminPicker(' + a.id + ')">📅 تعیین تاریخ/ساعت نوبت بعدی (اختیاری)</button>' +
+                        '<input type="text" id="nv-' + a.id + '" placeholder="پیام یا شرح نوبت بعدی برای کارتابل مراجعه‌کننده...">' +
+                        '<div style="display:flex; gap:6px; margin-top:6px;">' +
+                        '<button class="btn" style="padding:6px; font-size:0.8rem; background:#16a34a;" onclick="approveAndNext(' + a.id + ', \'' + a.name + '\', \'' + a.phone + '\', \'' + (a.national_id || '') + '\')">✅ تایید نوبت و انتقال به سوابق</button>' +
+                        '<button class="btn" style="padding:6px; font-size:0.8rem; background:#ef4444;" onclick="delApp(' + a.id + ')">رد / حذف</button></div>';
+            } else {
+                html += '<div style="margin-top:8px; border-top:1px dashed #cbd5e1; padding-top:8px;">' +
+                        '<label style="font-size:0.8rem; color:#0f766e;">📝 شرح و گزارش جلسه (پرونده داخلی مدیر):</label>' +
+                        '<input type="text" id="snote-' + a.id + '" value="' + (a.session_note || '') + '" placeholder="خلاصه اتفاقات و تصمیمات این جلسه را بنویسید...">' +
+                        '<button class="btn" style="padding:6px; font-size:0.8rem; margin-top:5px;" onclick="saveSessionNote(' + a.id + ')">ذخیره شرح جلسه</button></div>';
+            }
+            c.innerHTML = html;
             list.appendChild(c);
         });
     }
 
-    async function saveNextVisit(id, name, phone, nid) {
+    async function approveAndNext(id, name, phone, nid) {
         const note = document.getElementById('nv-' + id).value.trim();
         const picked = admPickedMap[id];
-        if (!picked && !note) return alert('لطفاً تاریخ/ساعت را از تقویم انتخاب کنید یا شرحی بنویسید.');
 
         if (picked) {
-            const { error } = await db.from('mobin_appointments').insert([{
-                day: picked.day,
-                time: picked.time,
-                name: name,
-                phone: phone,
-                national_id: nid,
+            await db.from('mobin_appointments').insert([{
+                day: picked.day, time: picked.time, name, phone, national_id: nid,
                 reason: 'نوبت بعدی (تعیین توسط مدیر)',
-                next_visit: note || 'نوبت بعدی شما توسط مدیر مرکز ثبت شد.'
+                next_visit: note || 'نوبت بعدی شما توسط مدیر مرکز ثبت شد.',
+                status: 'approved'
             }]);
-            if (error) return alert('خطا در ثبت نوبت بعدی: ' + error.message);
-        } else {
-            const { error } = await db.from('mobin_appointments').update({ next_visit: note }).eq('id', id);
-            if (error) return alert('خطا: ' + error.message);
         }
 
-        alert('✅ نوبت بعدی در تقویم رزرو شد و با پیام شما به کارتابل مراجعه‌کننده ارسال گردید.');
+        const updateData = { status: 'approved' };
+        if (!picked && note) updateData.next_visit = note;
+
+        const { error } = await db.from('mobin_appointments').update(updateData).eq('id', id);
+        if (error) return alert('خطا: ' + error.message);
+
+        alert('✅ نوبت تایید شد، به کارتابل مراجعه‌کننده اطلاع داده شد و کارت به بخش «سوابق» منتقل گردید.');
         loadAdminPanel();
+    }
+
+    async function saveSessionNote(id) {
+        const txt = document.getElementById('snote-' + id).value.trim();
+        const { error } = await db.from('mobin_appointments').update({ session_note: txt }).eq('id', id);
+        if (error) return alert('خطا: ' + error.message);
+        alert('✅ شرح جلسه در پرونده سوابق این مراجعه‌کننده ذخیره شد.');
     }
 
     async function delApp(id) {
