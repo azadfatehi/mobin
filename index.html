@@ -340,7 +340,7 @@
     async function loadUserCartable() {
         const box = document.getElementById('user-cartable');
         box.innerHTML = 'در حال دریافت اطلاعات کارتابل...';
-        const { data: apps, error } = await db.from('mobin_appointments').select('*').eq('national_id', currentUser.national_id).order('id', { ascending: false });
+        const { data: apps, error } = await db.from('mobin_appointments').select('*').eq('national_id', currentUser.national_id).order('id', { ascending: true });
         if (error) { box.innerHTML = 'خطا در دریافت اطلاعات'; return; }
         if (!apps || !apps.length) { box.innerHTML = '<div class="card">شما هنوز نوبتی ثبت نکرده‌اید.</div>'; return; }
 
@@ -348,10 +348,15 @@
         apps.forEach(a => {
             const c = document.createElement('div');
             c.className = 'card';
-            c.innerHTML = '<span class="badge">📅 ' + a.day + ' - ساعت ' + a.time + '</span>' +
-                          '<p style="margin:8px 0 4px;"><strong>علت مراجعه:</strong> ' + (a.reason || '-') + '</p>' +
-                          '<div style="background:#eff6ff; padding:8px; border-radius:8px; margin-top:6px; border-right:3px solid #1d4ed8;">' +
-                          '<strong>📩 پیام / نوبت بعدی مدیر:</strong><br>' + (a.next_visit || 'هنوز پیامی از طرف مدیر ثبت نشده است.') + '</div>';
+            const isManagerVisit = (a.reason === 'نوبت بعدی (تعیین توسط مدیر)');
+            let html = '<span class="badge"' + (isManagerVisit ? ' style="background:#dcfce7; color:#166534;"' : '') + '>📅 ' + a.day + ' - ساعت ' + a.time + '</span>' +
+                       '<p style="margin:8px 0 4px;"><strong>' + (isManagerVisit ? '📌 نوع نوبت:' : 'علت مراجعه:') + '</strong> ' + (a.reason || '-') + '</p>';
+            
+            if (a.next_visit) {
+                html += '<div style="background:#eff6ff; padding:8px; border-radius:8px; margin-top:6px; border-right:3px solid #1d4ed8;">' +
+                        '<strong>📩 پیام و توضیحات مدیر:</strong><br>' + a.next_visit + '</div>';
+            }
+            c.innerHTML = html;
             box.appendChild(c);
         });
     }
@@ -483,14 +488,24 @@
         const note = document.getElementById('nv-' + id).value.trim();
         const picked = admPickedMap[id];
         if (!picked && !note) return alert('لطفاً تاریخ/ساعت را از تقویم انتخاب کنید یا شرحی بنویسید.');
-        let finalMsg = note;
+
         if (picked) {
-            finalMsg = 'نوبت بعدی: ' + picked.day + ' ساعت ' + picked.time + (note ? ' | شرح: ' + note : '');
-            await db.from('mobin_appointments').insert([{ day: picked.day, time: picked.time, name, phone, national_id: nid, reason: 'نوبت بعدی (تعیین توسط مدیر)' }]);
+            const { error } = await db.from('mobin_appointments').insert([{
+                day: picked.day,
+                time: picked.time,
+                name: name,
+                phone: phone,
+                national_id: nid,
+                reason: 'نوبت بعدی (تعیین توسط مدیر)',
+                next_visit: note || 'نوبت بعدی شما توسط مدیر مرکز ثبت شد.'
+            }]);
+            if (error) return alert('خطا در ثبت نوبت بعدی: ' + error.message);
+        } else {
+            const { error } = await db.from('mobin_appointments').update({ next_visit: note }).eq('id', id);
+            if (error) return alert('خطا: ' + error.message);
         }
-        const { error } = await db.from('mobin_appointments').update({ next_visit: finalMsg }).eq('id', id);
-        if (error) return alert('خطا: ' + error.message);
-        alert('✅ نوبت بعدی در تقویم رزرو شد و به کارتابل مراجعه‌کننده ارسال گردید.');
+
+        alert('✅ نوبت بعدی در تقویم رزرو شد و با پیام شما به کارتابل مراجعه‌کننده ارسال گردید.');
         loadAdminPanel();
     }
 
