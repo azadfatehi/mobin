@@ -100,11 +100,16 @@
     </div>
 
     <div id="client-section" class="content">
-    <div id="client-section" class="content">
         <div id="success-msg" class="alert hidden"></div>
         <div class="form-group">
-            <label>انتخاب تاریخ مراجعه (تا ۳۰ روز آینده):</label>
-            <select id="day-select" onchange="renderSlots()"></select>
+            <label>انتخاب روز مراجعه:</label>
+            <select id="day-select" onchange="renderSlots()">
+                <option value="شنبه">شنبه</option>
+                <option value="یکشنبه">یکشنبه</option>
+                <option value="دوشنبه">دوشنبه</option>
+                <option value="سه‌شنبه">سه‌شنبه</option>
+                <option value="چهارشنبه">چهارشنبه</option>
+            </select>
         </div>
         <div class="form-group">
             <label>انتخاب ساعت (قرمزها پر هستند):</label>
@@ -118,18 +123,14 @@
             <label>شماره تماس:</label>
             <input type="tel" id="client-phone" placeholder="مثال: 09123456789">
         </div>
-        <div class="form-group">
-            <label>بابت / علت مراجعه:</label>
-            <input type="text" id="client-reason" placeholder="مثال: مشاوره، پیگیری پرونده، تحویل مدارک...">
-        </div>
         <button class="submit-btn" onclick="bookAppointment()">ثبت نهایی نوبت</button>
     </div>
 
     <div id="admin-section" class="content hidden">
         <div id="admin-login">
             <div class="form-group">
-                <label>رمز عبور مدیر مرکز:</label>
-                <input type="password" id="admin-pass" placeholder="رمز عبور را وارد کنید">
+                <label>رمز عبور مدیر (پیش‌فرض: 1234):</label>
+                <input type="password" id="admin-pass" placeholder="رمز را وارد کنید">
             </div>
             <button class="submit-btn" onclick="loginAdmin()">ورود به پنل</button>
         </div>
@@ -145,27 +146,11 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
     const SUPABASE_URL = 'https://mewebiovjzfwencsqxqn.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_-ucWJMCWMWj5OD65vk36zQ_XHTh4IkM';    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const SUPABASE_KEY = 'sb_publishable_-ucWJMCWMWj5OD65vk36zQ_XHTh4IkM';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     const hours = ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00"];
     let selectedTime = null;
-
-    // ساخت خودکار تاریخ‌های شمسی تا ۳۰ روز آینده (به جز پنجشنبه و جمعه)
-    function initDates() {
-        const select = document.getElementById('day-select');
-        const fmt = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-        for (let i = 0; i < 30; i++) {
-            const d = new Date();
-            d.setDate(d.getDate() + i);
-            const dayOfWeek = d.getDay(); // 4 = پنجشنبه, 5 = جمعه
-            if (dayOfWeek !== 4 && dayOfWeek !== 5) {
-                const text = fmt.format(d);
-                const opt = document.createElement('option');
-                opt.value = text; opt.textContent = text;
-                select.appendChild(opt);
-            }
-        }
-    }
 
     function switchTab(tab) {
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -196,17 +181,15 @@ const SUPABASE_KEY = 'sb_publishable_-ucWJMCWMWj5OD65vk36zQ_XHTh4IkM';    const 
         const day = document.getElementById('day-select').value;
         const name = document.getElementById('client-name').value.trim();
         const phone = document.getElementById('client-phone').value.trim();
-        const reason = document.getElementById('client-reason').value.trim();
-        if (!selectedTime || !name || !phone || !reason) return alert('لطفاً تمام فیلدها از جمله علت مراجعه را پر کنید.');
+        if (!selectedTime || !name || !phone) return alert('لطفاً ساعت، نام و شماره تماس را کامل کنید.');
 
-        const { error } = await db.from('mobin_appointments').insert([{ day, time: selectedTime, name, phone, reason }]);
-        if (error) return alert('خطای دقیق: ' + error.message);
+        const { error } = await db.from('mobin_appointments').insert([{ day, time: selectedTime, name, phone }]);
+        if (error) return alert('خطا در ثبت نوبت! اینترنت یا تنظیمات را بررسی کنید.');
 
         document.getElementById('client-name').value = '';
         document.getElementById('client-phone').value = '';
-        document.getElementById('client-reason').value = '';
         const msg = document.getElementById('success-msg');
-        msg.textContent = `✅ نوبت شما برای ${day} ساعت ${selectedTime} ثبت شد.`;
+        msg.textContent = `✅ نوبت ${day} ساعت ${selectedTime} با موفقیت در سامانه ثبت شد.`;
         msg.classList.remove('hidden');
         setTimeout(() => msg.classList.add('hidden'), 4000);
         renderSlots();
@@ -226,17 +209,13 @@ const SUPABASE_KEY = 'sb_publishable_-ucWJMCWMWj5OD65vk36zQ_XHTh4IkM';    const 
     }
 
     async function renderAdmin() {
-const { data: apps, error } = await db.from('mobin_appointments').select('*').order('id', { ascending: false });
-if (error) { list.innerHTML = '<p style="color:red;text-align:center;">خطا: ' + error.message + '</p>'; return; }
+        const list = document.getElementById('appointments-list');
+        list.innerHTML = '<p style="text-align:center;">در حال دریافت نوبت‌ها...</p>';
         const { data: apps } = await db.from('mobin_appointments').select('*').order('id', { ascending: false });
         if (!apps || !apps.length) { list.innerHTML = '<p style="text-align:center;color:#64748b;">نوبتی ثبت نشده است.</p>'; return; }
         list.innerHTML = apps.map(a => `
             <div class="app-card">
-                <div>
-                    <strong>${a.name}</strong> <small>(📞 <a href="tel:${a.phone}" style="color:inherit;text-decoration:none;">${a.phone}</a>)</small><br>
-                    <small style="color:#0f766e;">📝 بابت: ${a.reason || 'ثبت نشده'}</small><br>
-                    <span class="badge">📅 ${a.day} - ${a.time}</span>
-                </div>
+                <div><strong>${a.name}</strong><br><small>📞 <a href="tel:${a.phone}" style="color:inherit;text-decoration:none;">${a.phone}</a></small><br><span class="badge">📅 ${a.day} - ${a.time}</span></div>
                 <button class="del-btn" onclick="delApp(${a.id})">لغو</button>
             </div>`).join('');
     }
@@ -245,7 +224,6 @@ if (error) { list.innerHTML = '<p style="color:red;text-align:center;">خطا: '
         if (confirm('نوبت لغو شود؟')) { await db.from('mobin_appointments').delete().eq('id', id); renderAdmin(); }
     }
 
-    initDates();
     renderSlots();
 </script>
 </body>
