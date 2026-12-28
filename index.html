@@ -86,6 +86,48 @@
             display: inline-block; background: #ccfbf1; color: var(--primary);
             padding: 3px 8px; border-radius: 6px; font-size: 0.85rem; font-weight: bold;
         }
+                .cal-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 5px;
+            text-align: center;
+            margin-top: 8px;
+        }
+        .cal-head {
+            font-size: 0.75rem;
+            font-weight: bold;
+            color: #64748b;
+            padding-bottom: 5px;
+        }
+        .cal-day {
+            padding: 8px 2px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #f8fafc;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: 0.2s;
+        }
+        .cal-day small {
+            display: block;
+            font-size: 0.65rem;
+            color: #64748b;
+            margin-top: 2px;
+        }
+        .cal-day.selected {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .cal-day.selected small { color: #ccfbf1; }
+        .cal-day.off {
+            background: #f1f5f9;
+            color: #94a3b8;
+            border-color: #e2e8f0;
+            cursor: not-allowed;
+        }
+        .cal-empty { background: transparent; border: none; }
+
     </style>
 </head>
 <body>
@@ -102,17 +144,20 @@
     <div id="client-section" class="content">
         <div id="success-msg" class="alert hidden"></div>
         <div class="form-group">
-            <label>انتخاب روز مراجعه:</label>
-            <select id="day-select" onchange="renderSlots()">
-                <option value="شنبه">شنبه</option>
-                <option value="یکشنبه">یکشنبه</option>
-                <option value="دوشنبه">دوشنبه</option>
-                <option value="سه‌شنبه">سه‌شنبه</option>
-                <option value="چهارشنبه">چهارشنبه</option>
-            </select>
+            <label>انتخاب روز از تقویم (تا ۳۰ روز آینده):</label>
+            <div class="cal-grid">
+                <div class="cal-head">ش</div>
+                <div class="cal-head">ی</div>
+                <div class="cal-head">د</div>
+                <div class="cal-head">س</div>
+                <div class="cal-head">چ</div>
+                <div class="cal-head">پ</div>
+                <div class="cal-head">ج</div>
+            </div>
+            <div class="cal-grid" id="calendar-box"></div>
         </div>
         <div class="form-group">
-            <label>انتخاب ساعت (قرمزها پر هستند):</label>
+            <label id="selected-date-label">انتخاب ساعت ملاقات:</label>
             <div class="slots-grid" id="slots-container"></div>
         </div>
         <div class="form-group">
@@ -123,9 +168,12 @@
             <label>شماره تماس:</label>
             <input type="tel" id="client-phone" placeholder="مثال: 09123456789">
         </div>
+        <div class="form-group">
+            <label>بابت / علت مراجعه:</label>
+            <input type="text" id="client-reason" placeholder="مثال: مشاوره، پیگیری پرونده...">
+        </div>
         <button class="submit-btn" onclick="bookAppointment()">ثبت نهایی نوبت</button>
     </div>
-
     <div id="admin-section" class="content hidden">
         <div id="admin-login">
             <div class="form-group">
@@ -150,46 +198,92 @@
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     const hours = ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00"];
+    let selectedDate = null;
     let selectedTime = null;
 
+    function buildCalendar() {
+        const box = document.getElementById('calendar-box');
+        box.innerHTML = '';
+        const fullFmt = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        const dayFmt = new Intl.DateTimeFormat('fa-IR', { day: 'numeric' });
+        const monthFmt = new Intl.DateTimeFormat('fa-IR', { month: 'short' });
+
+        // محاسبه ستون شروع (شنبه = 0 تا جمعه = 6)
+        const firstDay = new Date().getDay();
+        const emptySlots = (firstDay + 1) % 7;
+        for (let e = 0; e < emptySlots; e++) {
+            const empty = document.createElement('div');
+            empty.className = 'cal-empty';
+            box.appendChild(empty);
+        }
+
+        for (let i = 0; i < 30; i++) {
+            const d = new Date();
+            d.setDate(d.getDate() + i);
+            const fullText = fullFmt.format(d);
+            const isOff = (d.getDay() === 4 || d.getDay() === 5); // پنجشنبه و جمعه تعطیل
+
+            const cell = document.createElement('div');
+            cell.className = 'cal-day' + (isOff ? ' off' : '');
+            cell.innerHTML = '<strong>' + dayFmt.format(d) + '</strong><small>' + monthFmt.format(d) + '</small>';
+
+            if (!isOff) {
+                cell.onclick = function() {
+                    document.querySelectorAll('.cal-day').forEach(c => c.classList.remove('selected'));
+                    cell.classList.add('selected');
+                    selectedDate = fullText;
+                    document.getElementById('selected-date-label').textContent = 'ساعت‌های آزاد برای ' + fullText + ':';
+                    renderSlots();
+                };
+                if (!selectedDate) {
+                    cell.classList.add('selected');
+                    selectedDate = fullText;
+                    document.getElementById('selected-date-label').textContent = 'ساعت‌های آزاد برای ' + fullText + ':';
+                }
+            }
+            box.appendChild(cell);
+        }
+    }
     function switchTab(tab) {
         document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
         document.querySelectorAll('.tab-btn')[tab === 'client' ? 0 : 1].classList.add('active');
         document.getElementById('client-section').classList.toggle('hidden', tab !== 'client');
         document.getElementById('admin-section').classList.toggle('hidden', tab === 'client');
-        tab === 'client' ? renderSlots() : renderAdmin();
+        if (tab === 'client') renderSlots(); else renderAdmin();
     }
 
     async function renderSlots() {
-        const day = document.getElementById('day-select').value;
         const box = document.getElementById('slots-container');
         box.innerHTML = 'در حال بررسی ساعت‌ها...'; selectedTime = null;
-        const { data: apps } = await db.from('mobin_appointments').select('*').eq('day', day);
+        const { data: apps, error } = await db.from('mobin_appointments').select('*').eq('day', selectedDate);
+        if (error) { box.innerHTML = 'خطا در اتصال به سرور'; return; }
         box.innerHTML = '';
         hours.forEach(h => {
             const booked = (apps || []).some(a => a.time === h);
             const btn = document.createElement('button');
             btn.className = 'slot-btn'; btn.textContent = h; btn.disabled = booked;
-            if (!booked) btn.onclick = () => {
+            if (!booked) btn.onclick = function() {
                 document.querySelectorAll('.slot-btn').forEach(x => x.classList.remove('selected'));
                 btn.classList.add('selected'); selectedTime = h;
             };
             box.appendChild(btn);
         });
     }
+
     async function bookAppointment() {
-        const day = document.getElementById('day-select').value;
         const name = document.getElementById('client-name').value.trim();
         const phone = document.getElementById('client-phone').value.trim();
-        if (!selectedTime || !name || !phone) return alert('لطفاً ساعت، نام و شماره تماس را کامل کنید.');
+        const reason = document.getElementById('client-reason').value.trim();
+        if (!selectedDate || !selectedTime || !name || !phone || !reason) return alert('لطفاً روز، ساعت و تمام مشخصات را کامل کنید.');
 
-        const { error } = await db.from('mobin_appointments').insert([{ day, time: selectedTime, name, phone }]);
-        if (error) return alert('خطا در ثبت نوبت! اینترنت یا تنظیمات را بررسی کنید.');
+        const { error } = await db.from('mobin_appointments').insert([{ day: selectedDate, time: selectedTime, name, phone, reason }]);
+        if (error) return alert('خطای دقیق: ' + error.message);
 
         document.getElementById('client-name').value = '';
         document.getElementById('client-phone').value = '';
+        document.getElementById('client-reason').value = '';
         const msg = document.getElementById('success-msg');
-        msg.textContent = `✅ نوبت ${day} ساعت ${selectedTime} با موفقیت در سامانه ثبت شد.`;
+        msg.textContent = '✅ نوبت شما برای ' + selectedDate + ' ساعت ' + selectedTime + ' ثبت شد.';
         msg.classList.remove('hidden');
         setTimeout(() => msg.classList.add('hidden'), 4000);
         renderSlots();
@@ -211,19 +305,29 @@
     async function renderAdmin() {
         const list = document.getElementById('appointments-list');
         list.innerHTML = '<p style="text-align:center;">در حال دریافت نوبت‌ها...</p>';
-        const { data: apps } = await db.from('mobin_appointments').select('*').order('id', { ascending: false });
+        const { data: apps, error } = await db.from('mobin_appointments').select('*').order('id', { ascending: false });
+        if (error) { list.innerHTML = '<p style="color:red;text-align:center;">خطا: ' + error.message + '</p>'; return; }
         if (!apps || !apps.length) { list.innerHTML = '<p style="text-align:center;color:#64748b;">نوبتی ثبت نشده است.</p>'; return; }
-        list.innerHTML = apps.map(a => `
-            <div class="app-card">
-                <div><strong>${a.name}</strong><br><small>📞 <a href="tel:${a.phone}" style="color:inherit;text-decoration:none;">${a.phone}</a></small><br><span class="badge">📅 ${a.day} - ${a.time}</span></div>
-                <button class="del-btn" onclick="delApp(${a.id})">لغو</button>
-            </div>`).join('');
+        
+        list.innerHTML = '';
+        apps.forEach(a => {
+            const card = document.createElement('div');
+            card.className = 'app-card';
+            const info = document.createElement('div');
+            info.innerHTML = '<strong>' + a.name + '</strong> <small>(📞 ' + a.phone + ')</small><br>' +
+                             '<small style="color:#0f766e;">📝 بابت: ' + (a.reason || 'ثبت نشده') + '</small><br>' +
+                             '<span class="badge">📅 ' + a.day + ' - ' + a.time + '</span>';
+            const delBtn = document.createElement('button');
+            delBtn.className = 'del-btn'; delBtn.textContent = 'لغو';
+            delBtn.onclick = async function() {
+                if (confirm('نوبت لغو شود؟')) { await db.from('mobin_appointments').delete().eq('id', a.id); renderAdmin(); }
+            };
+            card.appendChild(info); card.appendChild(delBtn);
+            list.appendChild(card);
+        });
     }
 
-    async function delApp(id) {
-        if (confirm('نوبت لغو شود؟')) { await db.from('mobin_appointments').delete().eq('id', id); renderAdmin(); }
-    }
-
+    buildCalendar();
     renderSlots();
 </script>
 </body>
