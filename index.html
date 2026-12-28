@@ -69,25 +69,25 @@
 
     <!-- ورود / ثبت‌نام مراجعه‌کننده -->
     <!-- ورود و ثبت‌نام تفکیک‌شده مراجعه‌کننده -->
+    <!-- ورود و ثبت‌نام تفکیک‌شده مراجعه‌کننده -->
     <div id="sec-client-login" class="content hidden">
-        <div style="display:flex; gap:6px; margin-bottom:15px;">
-            <button id="tab-login" class="btn" style="margin:0;" onclick="switchAuthMode('login')">ورود (مراجعین قبلی)</button>
-            <button id="tab-reg" class="btn btn-outline" style="margin:0;" onclick="switchAuthMode('reg')">ثبت‌نام (بار اول)</button>
+        <div style="display:flex; gap:8px; margin-bottom:15px;">
+            <button id="tab-login" class="btn" style="margin:0;" onclick="switchAuthMode('login')">ورود</button>
+            <button id="tab-reg" class="btn btn-outline" style="margin:0;" onclick="switchAuthMode('reg')">ثبت‌نام</button>
         </div>
 
         <div id="box-login">
+            <div class="form-group"><label>نام و نام خانوادگی:</label><input type="text" id="l-name" placeholder="نام و نام خانوادگی خود را وارد کنید"></div>
             <div class="form-group"><label>کد ملی:</label><input type="tel" id="l-nid" placeholder="کد ملی ۱۰ رقمی"></div>
-            <div class="form-group"><label>رمز عبور (پیش‌فرض کد ملی شماست):</label><input type="password" id="l-pass" placeholder="رمز عبور"></div>
             <button class="btn" onclick="doLogin()">ورود به سامانه</button>
         </div>
 
         <div id="box-reg" class="hidden">
             <div class="form-group"><label>نام و نام خانوادگی:</label><input type="text" id="u-name" placeholder="مثال: علی رضایی"></div>
-            <div class="form-group"><label>کد ملی (رمز پیش‌فرض شما):</label><input type="tel" id="u-nid" placeholder="کد ملی ۱۰ رقمی"></div>
-            <div class="form-group"><label>شماره موبایل:</label><input type="tel" id="u-mob" placeholder="0912..."></div>
+            <div class="form-group"><label>کد ملی:</label><input type="tel" id="u-nid" placeholder="کد ملی ۱۰ رقمی"></div>
+            <div class="form-group"><label>تلفن همراه:</label><input type="tel" id="u-mob" placeholder="0912..."></div>
             <div class="form-group"><label>تلفن ثابت:</label><input type="tel" id="u-tel" placeholder="031..."></div>
             <div class="form-group"><label>آدرس:</label><input type="text" id="u-addr" placeholder="آدرس محل سکونت"></div>
-            <div class="form-group"><label>رمز عبور دلخواه (اختیاری):</label><input type="password" id="u-pass" placeholder="خالی بماند همان کد ملی است"></div>
             <button class="btn" onclick="doRegister()">ثبت‌نام و ورود</button>
         </div>
 
@@ -210,12 +210,13 @@
     }
 
     async function doLogin() {
+        const name = document.getElementById('l-name').value.trim();
         const nid = document.getElementById('l-nid').value.trim();
-        const pass = document.getElementById('l-pass').value.trim() || nid;
-        if (!nid) return alert('لطفاً کد ملی خود را وارد کنید.');
+        if (!name || !nid) return alert('لطفاً نام و نام خانوادگی و کد ملی خود را وارد کنید.');
+
         const { data: user } = await db.from('mobin_users').select('*').eq('national_id', nid).maybeSingle();
-        if (!user) return alert('این کد ملی ثبت نشده است! لطفاً از تب «ثبت‌نام (بار اول)» مشخصات خود را ثبت کنید.');
-        if (user.password !== pass) return alert('رمز عبور اشتباه است!');
+        if (!user) return alert('این کد ملی قبلاً ثبت نشده است! لطفاً ابتدا از دکمه «ثبت‌نام» مشخصات خود را ثبت کنید.');
+
         currentUser = user;
         document.getElementById('menu-toggle').classList.remove('hidden');
         nav('book');
@@ -227,11 +228,12 @@
         const mob = document.getElementById('u-mob').value.trim();
         const tel = document.getElementById('u-tel').value.trim();
         const addr = document.getElementById('u-addr').value.trim();
-        const pass = document.getElementById('u-pass').value.trim() || nid;
-        if (!nid || !name || !mob) return alert('لطفاً نام، کد ملی و موبایل را وارد کنید.');
-        const newUser = { national_id: nid, full_name: name, mobile: mob, landline: tel, address: addr, password: pass };
+        if (!nid || !name || !mob) return alert('لطفاً نام، کد ملی و تلفن همراه را وارد کنید.');
+
+        const newUser = { national_id: nid, full_name: name, mobile: mob, landline: tel, address: addr, password: nid };
         const { error } = await db.from('mobin_users').insert([newUser]);
-        if (error) return alert('خطا در ثبت‌نام: ' + error.message);
+        if (error) return alert('خطا در ثبت‌نام (ممکن است این کد ملی قبلاً ثبت شده باشد): ' + error.message);
+
         currentUser = newUser;
         document.getElementById('menu-toggle').classList.remove('hidden');
         nav('book');
