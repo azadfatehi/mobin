@@ -226,8 +226,8 @@ const SUPABASE_KEY = 'sb_publishable_-ucWJMCWMWj5OD65vk36zQ_XHTh4IkM';    const 
     }
 
     async function renderAdmin() {
-        const list = document.getElementById('appointments-list');
-        list.innerHTML = '<p style="text-align:center;">در حال دریافت نوبت‌ها...</p>';
+const { data: apps, error } = await db.from('mobin_appointments').select('*').order('id', { ascending: false });
+if (error) { list.innerHTML = '<p style="color:red;text-align:center;">خطا: ' + error.message + '</p>'; return; }
         const { data: apps } = await db.from('mobin_appointments').select('*').order('id', { ascending: false });
         if (!apps || !apps.length) { list.innerHTML = '<p style="text-align:center;color:#64748b;">نوبتی ثبت نشده است.</p>'; return; }
         list.innerHTML = apps.map(a => `
