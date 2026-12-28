@@ -414,6 +414,8 @@
         closeAdminPicker();
     }
 
+    let adminAppsCache = {};
+
     async function loadAdminPanel() {
         const list = document.getElementById('admin-list');
         list.innerHTML = 'در حال دریافت اطلاعات...';
@@ -432,7 +434,9 @@
         }
 
         list.innerHTML = '';
+        adminAppsCache = {};
         apps.forEach(a => {
+            adminAppsCache[a.id] = a;
             const c = document.createElement('div');
             c.className = 'card';
             let html = '<strong>' + a.name + '</strong> <small>(کد ملی: ' + (a.national_id || '-') + ' | 📞 ' + a.phone + ')</small><br>' +
@@ -443,7 +447,7 @@
                 html += '<button id="nv-date-btn-' + a.id + '" class="btn btn-outline" style="padding:6px; font-size:0.8rem; margin-bottom:6px;" onclick="openAdminPicker(' + a.id + ')">📅 تعیین تاریخ/ساعت نوبت بعدی (اختیاری)</button>' +
                         '<input type="text" id="nv-' + a.id + '" placeholder="پیام یا شرح نوبت بعدی برای کارتابل مراجعه‌کننده...">' +
                         '<div style="display:flex; gap:6px; margin-top:6px;">' +
-                        '<button class="btn" style="padding:6px; font-size:0.8rem; background:#16a34a;" onclick="approveAndNext(' + a.id + ', \'' + a.name + '\', \'' + a.phone + '\', \'' + (a.national_id || '') + '\')">✅ تایید نوبت و انتقال به سوابق</button>' +
+                        '<button class="btn" style="padding:6px; font-size:0.8rem; background:#16a34a;" onclick="approveAndNext(' + a.id + ')">✅ تایید نوبت و انتقال به سوابق</button>' +
                         '<button class="btn" style="padding:6px; font-size:0.8rem; background:#ef4444;" onclick="delApp(' + a.id + ')">رد / حذف</button></div>';
             } else {
                 html += '<div style="margin-top:8px; border-top:1px dashed #cbd5e1; padding-top:8px;">' +
@@ -456,29 +460,30 @@
         });
     }
 
-    async function approveAndNext(id, name, phone, nid) {
+    async function approveAndNext(id) {
+        const app = adminAppsCache[id];
         const note = document.getElementById('nv-' + id).value.trim();
         const picked = admPickedMap[id];
 
-        if (picked) {
-            await db.from('mobin_appointments').insert([{
-                day: picked.day, time: picked.time, name, phone, national_id: nid,
+        if (picked && app) {
+            const { error: insErr } = await db.from('mobin_appointments').insert([{
+                day: picked.day, time: picked.time, name: app.name, phone: app.phone, national_id: app.national_id,
                 reason: 'نوبت بعدی (تعیین توسط مدیر)',
                 next_visit: note || 'نوبت بعدی شما توسط مدیر مرکز ثبت شد.',
                 status: 'approved'
             }]);
+            if (insErr) return alert('خطا در ثبت نوبت بعدی: ' + insErr.message);
         }
 
         const updateData = { status: 'approved' };
         if (!picked && note) updateData.next_visit = note;
 
         const { error } = await db.from('mobin_appointments').update(updateData).eq('id', id);
-        if (error) return alert('خطا: ' + error.message);
+        if (error) return alert('خطا در تایید نوبت: ' + error.message);
 
         alert('✅ نوبت تایید شد، به کارتابل مراجعه‌کننده اطلاع داده شد و کارت به بخش «سوابق» منتقل گردید.');
         loadAdminPanel();
     }
-
     async function saveSessionNote(id) {
         const txt = document.getElementById('snote-' + id).value.trim();
         const { error } = await db.from('mobin_appointments').update({ session_note: txt }).eq('id', id);
