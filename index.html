@@ -3,332 +3,301 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نوبت‌دهی مرکز مبین</title>
+    <title>سامانه نوبت‌دهی مرکز مبین</title>
     <style>
-        :root {
-            --primary: #0f766e;
-            --bg: #f1f5f9;
-            --card: #ffffff;
-            --text: #1e293b;
-            --border: #cbd5e1;
-            --danger: #ef4444;
-        }
+        :root { --primary: #1d4ed8; --bg: #f1f5f9; --card: #ffffff; --text: #1e293b; --border: #cbd5e1; --danger: #ef4444; }
         * { box-sizing: border-box; font-family: Tahoma, sans-serif; }
-        body {
-            background: var(--bg);
-            color: var(--text);
-            margin: 0;
-            padding: 15px;
-            display: flex;
-            justify-content: center;
-        }
-        .container {
-            width: 100%;
-            max-width: 550px;
-            background: var(--card);
-            border-radius: 16px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
-            overflow: hidden;
-        }
-        header {
-            background: var(--primary);
-            color: white;
-            padding: 20px;
-            text-align: center;
-        }
-        header h1 { margin: 0; font-size: 1.4rem; }
-        header p { margin: 5px 0 0; font-size: 0.85rem; opacity: 0.9; }
-        .tabs { display: flex; background: #e2e8f0; }
-        .tab-btn {
-            flex: 1; padding: 14px; border: none; background: none;
-            font-weight: bold; cursor: pointer; color: #475569;
-        }
-        .tab-btn.active {
-            background: var(--card); color: var(--primary);
-            border-top: 3px solid var(--primary);
-        }
-        .content { padding: 20px; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 12px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 480px; background: var(--card); border-radius: 16px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); overflow: hidden; position: relative; min-height: 500px; }
+        header { background: var(--primary); color: white; padding: 16px; display: flex; justify-content: space-between; align-items: center; }
+        header h1 { margin: 0; font-size: 1.2rem; }
+        .menu-btn { background: none; border: none; color: white; font-size: 1.6rem; cursor: pointer; padding: 0 5px; }
+        .drawer { position: absolute; top: 58px; right: 0; width: 230px; background: #1e293b; color: white; height: calc(100% - 58px); z-index: 100; padding: 15px; transition: 0.3s; }
+        .drawer a { display: block; color: white; text-decoration: none; padding: 12px; border-bottom: 1px solid #334155; font-size: 0.9rem; cursor: pointer; }
+        .drawer a:hover { background: #334155; border-radius: 8px; }
+        .content { padding: 18px; }
         .hidden { display: none !important; }
-        .form-group { margin-bottom: 15px; }
-        label { display: block; margin-bottom: 6px; font-weight: bold; font-size: 0.9rem; }
-        input, select {
-            width: 100%; padding: 12px; border: 1px solid var(--border);
-            border-radius: 10px; font-size: 0.95rem; outline: none;
-        }
-        .slots-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-        .slot-btn {
-            padding: 10px; border: 1px solid var(--border); border-radius: 8px;
-            background: #f8fafc; cursor: pointer; font-weight: bold;
-        }
-        .slot-btn.selected { background: var(--primary); color: white; border-color: var(--primary); }
-        .slot-btn:disabled {
-            background: #fee2e2; color: #991b1b; border-color: #fecaca;
-            cursor: not-allowed; text-decoration: line-through;
-        }
-        .submit-btn {
-            width: 100%; padding: 14px; background: var(--primary); color: white;
-            border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer;
-        }
-        .alert {
-            padding: 12px; border-radius: 8px; margin-bottom: 15px;
-            background: #dcfce7; color: #166534; text-align: center; font-size: 0.9rem;
-        }
-        .app-card {
-            border: 1px solid var(--border); border-radius: 10px; padding: 12px;
-            margin-bottom: 10px; display: flex; justify-content: space-between;
-            align-items: center; background: #f8fafc;
-        }
-        .del-btn {
-            background: var(--danger); color: white; border: none;
-            padding: 8px 12px; border-radius: 8px; cursor: pointer;
-        }
-        .badge {
-            display: inline-block; background: #ccfbf1; color: var(--primary);
-            padding: 3px 8px; border-radius: 6px; font-size: 0.85rem; font-weight: bold;
-        }
-                .cal-grid {
-            display: grid;
-            grid-template-columns: repeat(7, 1fr);
-            gap: 5px;
-            text-align: center;
-            margin-top: 8px;
-        }
-        .cal-head {
-            font-size: 0.75rem;
-            font-weight: bold;
-            color: #64748b;
-            padding-bottom: 5px;
-        }
-        .cal-day {
-            padding: 8px 2px;
-            border: 1px solid var(--border);
-            border-radius: 8px;
-            background: #f8fafc;
-            cursor: pointer;
-            font-size: 0.85rem;
-            transition: 0.2s;
-        }
-        .cal-day small {
-            display: block;
-            font-size: 0.65rem;
-            color: #64748b;
-            margin-top: 2px;
-        }
-        .cal-day.selected {
-            background: var(--primary);
-            color: white;
-            border-color: var(--primary);
-        }
-        .cal-day.selected small { color: #ccfbf1; }
-        .cal-day.off {
-            background: #f1f5f9;
-            color: #94a3b8;
-            border-color: #e2e8f0;
-            cursor: not-allowed;
-        }
-        .cal-empty { background: transparent; border: none; }
-
+        .welcome-box { text-align: center; padding: 30px 10px; }
+        .welcome-box h2 { color: var(--primary); margin-bottom: 10px; }
+        .role-btns { display: flex; gap: 10px; margin-top: 25px; }
+        .btn { width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 0.95rem; margin-top: 8px; }
+        .btn-outline { background: white; color: var(--primary); border: 2px solid var(--primary); }
+        .form-group { margin-bottom: 12px; }
+        label { display: block; margin-bottom: 4px; font-size: 0.85rem; font-weight: bold; }
+        input { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; }
+        .picker-input { background: #fff; border: 1px solid var(--border); padding: 11px; border-radius: 8px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; }
+        .picker-popup { border: 1px solid #cbd5e1; border-radius: 12px; background: #fff; box-shadow: 0 8px 25px rgba(0,0,0,0.15); margin-top: 6px; padding: 10px; }
+        .picker-body { display: flex; gap: 8px; }
+        .cal-side { flex: 2; }
+        .time-side { flex: 1; border-right: 1px solid #e2e8f0; padding-right: 6px; max-height: 210px; overflow-y: auto; }
+        .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; font-size: 0.78rem; }
+        .cal-cell { padding: 6px 2px; border-radius: 6px; cursor: pointer; }
+        .cal-cell.sel { background: var(--primary); color: #fff; font-weight: bold; }
+        .cal-cell.off { color: #cbd5e1; pointer-events: none; }
+        .time-item { padding: 7px; text-align: center; border-radius: 6px; cursor: pointer; font-size: 0.85rem; margin-bottom: 3px; }
+        .time-item.sel { background: #e2e8f0; font-weight: bold; color: var(--primary); }
+        .time-item.booked { color: #ef4444; text-decoration: line-through; pointer-events: none; font-size: 0.75rem; }
+        .card { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #f8fafc; font-size: 0.88rem; }
+        .badge { display: inline-block; background: #dbeafe; color: var(--primary); padding: 3px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; }
     </style>
 </head>
 <body>
 <div class="container">
     <header>
+        <button id="menu-toggle" class="menu-btn hidden" onclick="toggleMenu()">☰</button>
         <h1>مرکز مبین</h1>
-        <p>سامانه نوبت‌دهی آنلاین و مدیریت مراجعین</p>
+        <span style="width:24px;"></span>
     </header>
-    <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('client')">دریافت نوبت</button>
-        <button class="tab-btn" onclick="switchTab('admin')">پنل مدیر</button>
+    <div id="drawer" class="drawer hidden">
+        <a onclick="nav('book')">📅 ۱- نوبت‌گیری</a>
+        <a onclick="nav('track')">📋 ۲- پیگیری نوبت (کارتابل)</a>
+        <a onclick="nav('pay')">💳 ۳- درگاه پرداخت</a>
+        <a onclick="nav('feedback')">💬 ۴- نظرات و پیشنهادات</a>
+        <a onclick="nav('center-info')">🏢 ۵- اطلاعات مرکز</a>
+        <a onclick="nav('dev-info')">👨‍💻 ۶- اطلاعات برنامه‌نویس</a>
+        <a onclick="logout()" style="color:#fca5a5;">🚪 خروج از حساب</a>
+    </div>
+    <!-- صفحه خوش‌آمدگویی -->
+    <div id="sec-welcome" class="content welcome-box">
+        <h2>به سامانه نوبت‌دهی مرکز مبین خوش آمدید</h2>
+        <p style="color:#64748b; font-size:0.9rem;">لطفاً نوع کاربری خود را برای ورود انتخاب کنید:</p>
+        <div class="role-btns">
+            <button class="btn" onclick="showSec('sec-client-login')">ورود مراجعه‌کننده</button>
+            <button class="btn btn-outline" onclick="showSec('sec-admin-login')">ورود مدیر مرکز</button>
+        </div>
     </div>
 
-    <div id="client-section" class="content">
-        <div id="success-msg" class="alert hidden"></div>
-        <div class="form-group">
-            <label>انتخاب روز از تقویم (تا ۳۰ روز آینده):</label>
-            <div class="cal-grid">
-                <div class="cal-head">ش</div>
-                <div class="cal-head">ی</div>
-                <div class="cal-head">د</div>
-                <div class="cal-head">س</div>
-                <div class="cal-head">چ</div>
-                <div class="cal-head">پ</div>
-                <div class="cal-head">ج</div>
-            </div>
-            <div class="cal-grid" id="calendar-box"></div>
-        </div>
-        <div class="form-group">
-            <label id="selected-date-label">انتخاب ساعت ملاقات:</label>
-            <div class="slots-grid" id="slots-container"></div>
-        </div>
-        <div class="form-group">
-            <label>نام و نام خانوادگی:</label>
-            <input type="text" id="client-name" placeholder="مثال: علی رضایی">
-        </div>
-        <div class="form-group">
-            <label>شماره تماس:</label>
-            <input type="tel" id="client-phone" placeholder="مثال: 09123456789">
-        </div>
-        <div class="form-group">
-            <label>بابت / علت مراجعه:</label>
-            <input type="text" id="client-reason" placeholder="مثال: مشاوره، پیگیری پرونده...">
-        </div>
-        <button class="submit-btn" onclick="bookAppointment()">ثبت نهایی نوبت</button>
+    <!-- ورود / ثبت‌نام مراجعه‌کننده -->
+    <div id="sec-client-login" class="content hidden">
+        <h3 style="margin-top:0;">ورود / ثبت مشخصات مراجعه‌کننده</h3>
+        <div class="form-group"><label>نام و نام خانوادگی:</label><input type="text" id="u-name" placeholder="مثال: علی رضایی"></div>
+        <div class="form-group"><label>کد ملی (رمز ورود پیش‌فرض شما):</label><input type="tel" id="u-nid" placeholder="کد ملی ۱۰ رقمی"></div>
+        <div class="form-group"><label>شماره موبایل:</label><input type="tel" id="u-mob" placeholder="0912..."></div>
+        <div class="form-group"><label>تلفن ثابت:</label><input type="tel" id="u-tel" placeholder="021..."></div>
+        <div class="form-group"><label>آدرس:</label><input type="text" id="u-addr" placeholder="آدرس محل سکونت"></div>
+        <div class="form-group"><label>رمز عبور (پیش‌فرض همان کد ملی است):</label><input type="password" id="u-pass" placeholder="در صورت خالی بودن، کد ملی ثبت می‌شود"></div>
+        <button class="btn" onclick="clientAuth()">ورود به سامانه</button>
+        <button class="btn btn-outline" onclick="showSec('sec-welcome')">بازگشت</button>
     </div>
-    <div id="admin-section" class="content hidden">
-        <div id="admin-login">
-            <div class="form-group">
-                <label>رمز عبور مدیر (پیش‌فرض: 1234):</label>
-                <input type="password" id="admin-pass" placeholder="رمز را وارد کنید">
+
+    <!-- ورود مدیر -->
+    <div id="sec-admin-login" class="content hidden">
+        <h3 style="margin-top:0;">ورود مدیر مرکز مبین</h3>
+        <div class="form-group"><label>نام مدیر:</label><input type="text" id="a-name" placeholder="نام مدیر"></div>
+        <div class="form-group"><label>کد / رمز مدیریت (پیش‌فرض: 1234):</label><input type="password" id="a-code" placeholder="کد مدیریت"></div>
+        <button class="btn" onclick="adminAuth()">ورود به پنل مدیریت</button>
+        <button class="btn btn-outline" onclick="showSec('sec-welcome')">بازگشت</button>
+    </div>
+
+    <!-- ۱- صفحه نوبت‌گیری با تقویم بازشونده مثل تصویر دوم -->
+    <div id="sec-book" class="content hidden">
+        <h3 style="margin-top:0;">۱- رزرو نوبت جدید</h3>
+        <div class="form-group">
+            <label>انتخاب تاریخ و ساعت (روی کادر زیر بزنید):</label>
+            <div class="picker-input" onclick="togglePicker()"><span id="picked-display">انتخاب تاریخ و ساعت...</span><span>📅</span></div>
+            <div id="picker-popup" class="picker-popup hidden">
+                <div style="text-align:center; font-weight:bold; margin-bottom:6px; color:var(--primary);" id="cal-month-title"></div>
+                <div class="picker-body">
+                    <div class="cal-side"><div class="cal-grid" id="cal-days"></div></div>
+                    <div class="time-side" id="time-list"></div>
+                </div>
+                <button class="btn" style="padding:8px; margin-top:8px;" onclick="togglePicker()">تایید تاریخ و ساعت</button>
             </div>
-            <button class="submit-btn" onclick="loginAdmin()">ورود به پنل</button>
         </div>
-        <div id="admin-panel" class="hidden">
-            <div style="display:flex; justify-content:space-between; margin-bottom:15px;">
-                <strong>لیست مراجعین مرکز مبین</strong>
-                <button onclick="logoutAdmin()" style="background:#64748b; color:white; border:none; padding:5px 10px; border-radius:6px;">خروج</button>
-            </div>
-            <div id="appointments-list"></div>
+        <div class="form-group"><label>بابت / علت مراجعه:</label><input type="text" id="book-reason" placeholder="توضیح کوتاه علت مراجعه..."></div>
+        <button class="btn" onclick="submitBooking()">ثبت نهایی نوبت</button>
+    </div>
+    <!-- ۲- پیگیری نوبت (کارتابل مراجعه‌کننده) -->
+    <div id="sec-track" class="content hidden">
+        <h3 style="margin-top:0;">۲- پیگیری نوبت و کارتابل پیام مدیر</h3>
+        <div id="user-cartable"></div>
+    </div>
+
+    <!-- ۳- درگاه پرداخت -->
+    <div id="sec-pay" class="content hidden">
+        <h3 style="margin-top:0;">۳- درگاه پرداخت آنلاین مرکز مبین</h3>
+        <div class="card">
+            <p>مبلغ علی‌الحساب نوبت / خدمات: <strong>۵۰۰,۰۰۰ ریال</strong></p>
+            <div class="form-group"><label>مبلغ دلخواه (ریال):</label><input type="number" id="pay-amount" value="500000"></div>
+            <button class="btn" onclick="alert('در حال اتصال به درگاه پرداخت شاپرک... (لینک درگاه زرین‌پال/بانکی خود را در این بخش قرار دهید)')">پرداخت آنلاین</button>
         </div>
+    </div>
+
+    <!-- ۴- نظرات و پیشنهادات -->
+    <div id="sec-feedback" class="content hidden">
+        <h3 style="margin-top:0;">۴- نظرات و پیشنهادات</h3>
+        <div class="form-group"><label>پیام یا پیشنهاد شما برای مرکز مبین:</label><input type="text" id="fb-text" placeholder="نظر خود را بنویسید..."></div>
+        <button class="btn" onclick="sendFeedback()">ارسال نظر</button>
+    </div>
+
+    <!-- ۵- اطلاعات مرکز -->
+    <div id="sec-center-info" class="content hidden">
+        <h3 style="margin-top:0;">۵- اطلاعات مرکز مبین</h3>
+        <div class="card">
+            <p><strong>🏢 نام مرکز:</strong> مرکز تخصصی مبین</p>
+            <p><strong>⏰ ساعات کاری:</strong> شنبه تا چهارشنبه (۹ الی ۱۳ و ۱۵ الی ۱۹)</p>
+            <p><strong>📞 تلفن تماس:</strong> 021-00000000</p>
+            <p><strong>📍 نشانی:</strong> نشانی دقیق مرکز را در این قسمت وارد کنید.</p>
+        </div>
+    </div>
+
+    <!-- ۶- اطلاعات برنامه‌نویس -->
+    <div id="sec-dev-info" class="content hidden">
+        <h3 style="margin-top:0;">۶- اطلاعات برنامه‌نویس</h3>
+        <div class="card">
+            <p><strong>👨‍💻 طراحی و توسعه:</strong> تیم فنی سامانه مبین</p>
+            <p><strong>⚙️ نسخه نرم‌افزار:</strong> ۱.۰ (تحت وب و موبایل)</p>
+            <p><strong>📧 پشتیبانی فنی:</strong> support@mobin.ir</p>
+        </div>
+    </div>
+
+    <!-- پنل اختصاصی مدیر مرکز -->
+    <div id="sec-admin-panel" class="content hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h3 style="margin:0;">کارتابل مدیریت مراجعین</h3>
+            <button onclick="logout()" style="background:#ef4444; color:#fff; border:none; padding:5px 10px; border-radius:6px; cursor:pointer;">خروج</button>
+        </div>
+        <div id="admin-list"></div>
     </div>
 </div>
+<!-- دو تکه آدرس کتابخانه را به هم بچسبانید: https:// + cdn.jsdelivr.net + /npm/@supabase/supabase-js@2/dist/umd/supabase.min.js -->
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
     const SUPABASE_URL = 'https://mewebiovjzfwencsqxqn.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_-ucWJMCWMWj5OD65vk36zQ_XHTh4IkM';
+    // آدرس پروژه خودتان: https:// + mewebiovjzfwencsqxqn.supabase.co
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+    let currentUser = null, selDate = '', selTime = '';
     const hours = ["09:00", "10:00", "11:00", "12:00", "15:00", "16:00", "17:00", "18:00"];
-    let selectedDate = null;
-    let selectedTime = null;
 
-    function buildCalendar() {
-        const box = document.getElementById('calendar-box');
-        box.innerHTML = '';
-        const fullFmt = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-        const dayFmt = new Intl.DateTimeFormat('fa-IR', { day: 'numeric' });
-        const monthFmt = new Intl.DateTimeFormat('fa-IR', { month: 'short' });
-
-        // محاسبه ستون شروع (شنبه = 0 تا جمعه = 6)
-        const firstDay = new Date().getDay();
-        const emptySlots = (firstDay + 1) % 7;
-        for (let e = 0; e < emptySlots; e++) {
-            const empty = document.createElement('div');
-            empty.className = 'cal-empty';
-            box.appendChild(empty);
-        }
-
-        for (let i = 0; i < 30; i++) {
-            const d = new Date();
-            d.setDate(d.getDate() + i);
-            const fullText = fullFmt.format(d);
-            const isOff = (d.getDay() === 4 || d.getDay() === 5); // پنجشنبه و جمعه تعطیل
-
-            const cell = document.createElement('div');
-            cell.className = 'cal-day' + (isOff ? ' off' : '');
-            cell.innerHTML = '<strong>' + dayFmt.format(d) + '</strong><small>' + monthFmt.format(d) + '</small>';
-
-            if (!isOff) {
-                cell.onclick = function() {
-                    document.querySelectorAll('.cal-day').forEach(c => c.classList.remove('selected'));
-                    cell.classList.add('selected');
-                    selectedDate = fullText;
-                    document.getElementById('selected-date-label').textContent = 'ساعت‌های آزاد برای ' + fullText + ':';
-                    renderSlots();
-                };
-                if (!selectedDate) {
-                    cell.classList.add('selected');
-                    selectedDate = fullText;
-                    document.getElementById('selected-date-label').textContent = 'ساعت‌های آزاد برای ' + fullText + ':';
-                }
-            }
-            box.appendChild(cell);
-        }
+    function showSec(id) {
+        document.querySelectorAll('.content').forEach(c => c.classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+        document.getElementById('drawer').classList.add('hidden');
     }
-    function switchTab(tab) {
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-btn')[tab === 'client' ? 0 : 1].classList.add('active');
-        document.getElementById('client-section').classList.toggle('hidden', tab !== 'client');
-        document.getElementById('admin-section').classList.toggle('hidden', tab === 'client');
-        if (tab === 'client') renderSlots(); else renderAdmin();
+    function toggleMenu() { document.getElementById('drawer').classList.toggle('hidden'); }
+    function nav(page) {
+        showSec('sec-' + page);
+        if (page === 'book') initPicker();
+        if (page === 'track') loadUserCartable();
+    }
+    function logout() {
+        currentUser = null;
+        document.getElementById('menu-toggle').classList.add('hidden');
+        showSec('sec-welcome');
     }
 
-    async function renderSlots() {
-        const box = document.getElementById('slots-container');
-        box.innerHTML = 'در حال بررسی ساعت‌ها...'; selectedTime = null;
-        const { data: apps, error } = await db.from('mobin_appointments').select('*').eq('day', selectedDate);
-        if (error) { box.innerHTML = 'خطا در اتصال به سرور'; return; }
+    async function clientAuth() {
+        const name = document.getElementById('u-name').value.trim();
+        const nid = document.getElementById('u-nid').value.trim();
+        const mob = document.getElementById('u-mob').value.trim();
+        const tel = document.getElementById('u-tel').value.trim();
+        const addr = document.getElementById('u-addr').value.trim();
+        const pass = document.getElementById('u-pass').value.trim() || nid;
+        if (!nid || !name || !mob) return alert('لطفاً نام، کد ملی و موبایل را وارد کنید.');
+
+        const { data: exist } = await db.from('mobin_users').select('*').eq('national_id', nid).single();
+        if (exist) {
+            if (exist.password !== pass) return alert('رمز عبور اشتباه است! (رمز پیش‌فرض کد ملی شماست)');
+            currentUser = exist;
+        } else {
+            const newUser = { national_id: nid, full_name: name, mobile: mob, landline: tel, address: addr, password: pass };
+            const { error } = await db.from('mobin_users').insert([newUser]);
+            if (error) return alert('خطا در ثبت‌نام: ' + error.message);
+            currentUser = newUser;
+        }
+        document.getElementById('menu-toggle').classList.remove('hidden');
+        nav('book');
+    }
+
+    function adminAuth() {
+        const name = document.getElementById('a-name').value.trim();
+        const code = document.getElementById('a-code').value.trim();
+        if (!name || code !== '1234') return alert('نام یا کد مدیریت اشتباه است!');
+        showSec('sec-admin-panel');
+        loadAdminPanel();
+    }
+    async function submitBooking() {
+        const reason = document.getElementById('book-reason').value.trim();
+        if (!selDate || !selTime || !reason) return alert('لطفاً تاریخ، ساعت و علت مراجعه را وارد کنید.');
+
+        const { error } = await db.from('mobin_appointments').insert([{
+            day: selDate,
+            time: selTime,
+            name: currentUser.full_name,
+            phone: currentUser.mobile,
+            national_id: currentUser.national_id,
+            reason: reason
+        }]);
+        if (error) return alert('خطا در ثبت نوبت: ' + error.message);
+
+        alert('✅ نوبت شما برای ' + selDate + ' ساعت ' + selTime + ' با موفقیت ثبت شد.');
+        document.getElementById('book-reason').value = '';
+        nav('track');
+    }
+
+    async function loadUserCartable() {
+        const box = document.getElementById('user-cartable');
+        box.innerHTML = 'در حال دریافت اطلاعات کارتابل...';
+        const { data: apps, error } = await db.from('mobin_appointments').select('*').eq('national_id', currentUser.national_id).order('id', { ascending: false });
+        if (error) { box.innerHTML = 'خطا در دریافت اطلاعات'; return; }
+        if (!apps || !apps.length) { box.innerHTML = '<div class="card">شما هنوز نوبتی ثبت نکرده‌اید.</div>'; return; }
+
         box.innerHTML = '';
-        hours.forEach(h => {
-            const booked = (apps || []).some(a => a.time === h);
-            const btn = document.createElement('button');
-            btn.className = 'slot-btn'; btn.textContent = h; btn.disabled = booked;
-            if (!booked) btn.onclick = function() {
-                document.querySelectorAll('.slot-btn').forEach(x => x.classList.remove('selected'));
-                btn.classList.add('selected'); selectedTime = h;
-            };
-            box.appendChild(btn);
+        apps.forEach(a => {
+            const c = document.createElement('div');
+            c.className = 'card';
+            c.innerHTML = '<span class="badge">📅 ' + a.day + ' - ساعت ' + a.time + '</span>' +
+                          '<p style="margin:8px 0 4px;"><strong>علت مراجعه:</strong> ' + (a.reason || '-') + '</p>' +
+                          '<div style="background:#eff6ff; padding:8px; border-radius:8px; margin-top:6px; border-right:3px solid #1d4ed8;">' +
+                          '<strong>📩 پیام / نوبت بعدی مدیر:</strong><br>' + (a.next_visit || 'هنوز پیامی از طرف مدیر ثبت نشده است.') + '</div>';
+            box.appendChild(c);
         });
     }
 
-    async function bookAppointment() {
-        const name = document.getElementById('client-name').value.trim();
-        const phone = document.getElementById('client-phone').value.trim();
-        const reason = document.getElementById('client-reason').value.trim();
-        if (!selectedDate || !selectedTime || !name || !phone || !reason) return alert('لطفاً روز، ساعت و تمام مشخصات را کامل کنید.');
-
-        const { error } = await db.from('mobin_appointments').insert([{ day: selectedDate, time: selectedTime, name, phone, reason }]);
-        if (error) return alert('خطای دقیق: ' + error.message);
-
-        document.getElementById('client-name').value = '';
-        document.getElementById('client-phone').value = '';
-        document.getElementById('client-reason').value = '';
-        const msg = document.getElementById('success-msg');
-        msg.textContent = '✅ نوبت شما برای ' + selectedDate + ' ساعت ' + selectedTime + ' ثبت شد.';
-        msg.classList.remove('hidden');
-        setTimeout(() => msg.classList.add('hidden'), 4000);
-        renderSlots();
+    async function sendFeedback() {
+        const msg = document.getElementById('fb-text').value.trim();
+        if (!msg) return alert('لطفاً متن نظر خود را بنویسید.');
+        const { error } = await db.from('mobin_feedback').insert([{ user_name: currentUser.full_name, message: msg }]);
+        if (error) return alert('خطا در ارسال نظر: ' + error.message);
+        alert('✅ نظر شما با موفقیت برای مدیریت مرکز مبین ارسال شد.');
+        document.getElementById('fb-text').value = '';
     }
 
-    function loginAdmin() {
-        if (document.getElementById('admin-pass').value !== '1234') return alert('رمز اشتباه است!');
-        document.getElementById('admin-login').classList.add('hidden');
-        document.getElementById('admin-panel').classList.remove('hidden');
-        renderAdmin();
-    }
-
-    function logoutAdmin() {
-        document.getElementById('admin-pass').value = '';
-        document.getElementById('admin-login').classList.remove('hidden');
-        document.getElementById('admin-panel').classList.add('hidden');
-    }
-
-    async function renderAdmin() {
-        const list = document.getElementById('appointments-list');
-        list.innerHTML = '<p style="text-align:center;">در حال دریافت نوبت‌ها...</p>';
+    async function loadAdminPanel() {
+        const list = document.getElementById('admin-list');
+        list.innerHTML = 'در حال دریافت لیست مراجعین...';
         const { data: apps, error } = await db.from('mobin_appointments').select('*').order('id', { ascending: false });
-        if (error) { list.innerHTML = '<p style="color:red;text-align:center;">خطا: ' + error.message + '</p>'; return; }
-        if (!apps || !apps.length) { list.innerHTML = '<p style="text-align:center;color:#64748b;">نوبتی ثبت نشده است.</p>'; return; }
-        
+        if (error) { list.innerHTML = 'خطا: ' + error.message; return; }
+        if (!apps || !apps.length) { list.innerHTML = '<div class="card">نوبتی ثبت نشده است.</div>'; return; }
+
         list.innerHTML = '';
         apps.forEach(a => {
-            const card = document.createElement('div');
-            card.className = 'app-card';
-            const info = document.createElement('div');
-            info.innerHTML = '<strong>' + a.name + '</strong> <small>(📞 ' + a.phone + ')</small><br>' +
-                             '<small style="color:#0f766e;">📝 بابت: ' + (a.reason || 'ثبت نشده') + '</small><br>' +
-                             '<span class="badge">📅 ' + a.day + ' - ' + a.time + '</span>';
-            const delBtn = document.createElement('button');
-            delBtn.className = 'del-btn'; delBtn.textContent = 'لغو';
-            delBtn.onclick = async function() {
-                if (confirm('نوبت لغو شود؟')) { await db.from('mobin_appointments').delete().eq('id', a.id); renderAdmin(); }
-            };
-            card.appendChild(info); card.appendChild(delBtn);
-            list.appendChild(card);
+            const c = document.createElement('div');
+            c.className = 'card';
+            c.innerHTML = '<strong>' + a.name + '</strong> <small>(کد ملی: ' + (a.national_id || '-') + ' | 📞 ' + a.phone + ')</small><br>' +
+                          '<span class="badge" style="margin-top:5px;">📅 ' + a.day + ' - ' + a.time + '</span>' +
+                          '<p style="margin:6px 0;"><strong>بابت:</strong> ' + (a.reason || '-') + '</p>' +
+                          '<input type="text" id="nv-' + a.id + '" value="' + (a.next_visit || '') + '" placeholder="شرح و تاریخ نوبت بعدی برای کارتابل مراجعه‌کننده..." style="margin-top:5px;">' +
+                          '<div style="display:flex; gap:6px; margin-top:6px;">' +
+                          '<button class="btn" style="padding:6px; font-size:0.8rem;" onclick="saveNextVisit(' + a.id + ')">ارسال به کارتابل</button>' +
+                          '<button class="btn" style="padding:6px; font-size:0.8rem; background:#ef4444;" onclick="delApp(' + a.id + ')">حذف نوبت</button></div>';
+            list.appendChild(c);
         });
     }
 
-    buildCalendar();
-    renderSlots();
+    async function saveNextVisit(id) {
+        const txt = document.getElementById('nv-' + id).value.trim();
+        const { error } = await db.from('mobin_appointments').update({ next_visit: txt }).eq('id', id);
+        if (error) return alert('خطا: ' + error.message);
+        alert('✅ پیام و نوبت بعدی در کارتابل مراجعه‌کننده ثبت شد.');
+    }
+
+    async function delApp(id) {
+        if (confirm('این نوبت حذف شود؟')) { await db.from('mobin_appointments').delete().eq('id', id); loadAdminPanel(); }
+    }
 </script>
 </body>
 </html>
