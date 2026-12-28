@@ -165,14 +165,29 @@
     </div>
 
     <!-- پنل اختصاصی مدیر مرکز -->
+    <!-- پنل اختصاصی مدیر مرکز -->
     <div id="sec-admin-panel" class="content hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
             <h3 style="margin:0;">کارتابل مدیریت مراجعین</h3>
             <button onclick="logout()" style="background:#ef4444; color:#fff; border:none; padding:5px 10px; border-radius:6px; cursor:pointer;">خروج</button>
         </div>
+
+        <!-- تقویم مشترک مدیر برای تعیین نوبت بعدی -->
+        <div id="admin-picker-box" class="picker-popup hidden" style="margin-bottom:12px; border:2px solid var(--primary);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="color:var(--primary); font-size:0.85rem;">انتخاب تاریخ و ساعت نوبت بعدی:</strong>
+                <button onclick="closeAdminPicker()" style="background:#ef4444; color:#fff; border:none; border-radius:4px; padding:2px 7px; cursor:pointer;">✕</button>
+            </div>
+            <div style="text-align:center; font-weight:bold; margin-bottom:6px;" id="adm-month-title"></div>
+            <div class="picker-body">
+                <div class="cal-side"><div class="cal-grid" id="adm-cal-days"></div></div>
+                <div class="time-side" id="adm-time-list"></div>
+            </div>
+            <button class="btn" style="padding:7px; margin-top:8px; font-size:0.85rem;" onclick="confirmAdminDate()">تایید تاریخ و ساعت انتخابی</button>
+        </div>
+
         <div id="admin-list"></div>
     </div>
-</div>
 <!-- دو تکه آدرس کتابخانه را به هم بچسبانید: https:// + cdn.jsdelivr.net + /npm/@supabase/supabase-js@2/dist/umd/supabase.min.js -->
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -350,6 +365,31 @@
         document.getElementById('fb-text').value = '';
     }
 
+    async function loadAdminTimes() {
+        const tBox = document.getElementById('adm-time-list');
+        tBox.innerHTML = '...'; admSelTime = '';
+        const { data: apps } = await db.from('mobin_appointments').select('time').eq('day', admSelDate);
+        tBox.innerHTML = '';
+        hours.forEach(h => {
+            const booked = (apps || []).some(a => a.time === h);
+            const item = document.createElement('div');
+            item.className = 'time-item' + (booked ? ' booked' : '');
+            item.textContent = h;
+            if (!booked) item.onclick = function() {
+                document.querySelectorAll('#adm-time-list .time-item').forEach(x => x.classList.remove('sel'));
+                item.classList.add('sel'); admSelTime = h;
+            };
+            tBox.appendChild(item);
+        });
+    }
+
+    function confirmAdminDate() {
+        if (!admSelDate || !admSelTime) return alert('لطفاً روز و ساعت را از تقویم انتخاب کنید.');
+        admPickedMap[admTargetId] = { day: admSelDate, time: admSelTime };
+        document.getElementById('nv-date-btn-' + admTargetId).textContent = '📅 ' + admSelDate + ' - ' + admSelTime;
+        closeAdminPicker();
+    }
+
     async function loadAdminPanel() {
         const list = document.getElementById('admin-list');
         list.innerHTML = 'در حال دریافت لیست مراجعین...';
@@ -364,19 +404,29 @@
             c.innerHTML = '<strong>' + a.name + '</strong> <small>(کد ملی: ' + (a.national_id || '-') + ' | 📞 ' + a.phone + ')</small><br>' +
                           '<span class="badge" style="margin-top:5px;">📅 ' + a.day + ' - ' + a.time + '</span>' +
                           '<p style="margin:6px 0;"><strong>بابت:</strong> ' + (a.reason || '-') + '</p>' +
-                          '<input type="text" id="nv-' + a.id + '" value="' + (a.next_visit || '') + '" placeholder="شرح و تاریخ نوبت بعدی برای کارتابل مراجعه‌کننده..." style="margin-top:5px;">' +
+                          '<button id="nv-date-btn-' + a.id + '" class="btn btn-outline" style="padding:6px; font-size:0.8rem; margin-bottom:6px;" onclick="openAdminPicker(' + a.id + ')">📅 انتخاب تاریخ و ساعت نوبت بعدی از تقویم</button>' +
+                          '<input type="text" id="nv-' + a.id + '" value="' + (a.next_visit || '') + '" placeholder="شرح و توضیحات برای کارتابل مراجعه‌کننده...">' +
                           '<div style="display:flex; gap:6px; margin-top:6px;">' +
-                          '<button class="btn" style="padding:6px; font-size:0.8rem;" onclick="saveNextVisit(' + a.id + ')">ارسال به کارتابل</button>' +
+                          '<button class="btn" style="padding:6px; font-size:0.8rem;" onclick="saveNextVisit(' + a.id + ', \'' + a.name + '\', \'' + a.phone + '\', \'' + (a.national_id || '') + '\')">ثبت و ارسال به کارتابل</button>' +
                           '<button class="btn" style="padding:6px; font-size:0.8rem; background:#ef4444;" onclick="delApp(' + a.id + ')">حذف نوبت</button></div>';
             list.appendChild(c);
         });
     }
 
-    async function saveNextVisit(id) {
-        const txt = document.getElementById('nv-' + id).value.trim();
-        const { error } = await db.from('mobin_appointments').update({ next_visit: txt }).eq('id', id);
+    async function saveNextVisit(id, name, phone, nid) {
+        const note = document.getElementById('nv-' + id).value.trim();
+        const picked = admPickedMap[id];
+        if (!picked && !note) return alert('لطفاً تاریخ/ساعت را از تقویم انتخاب کنید یا شرحی بنویسید.');
+
+        let finalMsg = note;
+        if (picked) {
+            finalMsg = 'نوبت بعدی: ' + picked.day + ' ساعت ' + picked.time + (note ? ' | شرح: ' + note : '');
+            await db.from('mobin_appointments').insert([{ day: picked.day, time: picked.time, name, phone, national_id: nid, reason: 'نوبت بعدی (تعیین توسط مدیر)' }]);
+        }
+        const { error } = await db.from('mobin_appointments').update({ next_visit: finalMsg }).eq('id', id);
         if (error) return alert('خطا: ' + error.message);
-        alert('✅ پیام و نوبت بعدی در کارتابل مراجعه‌کننده ثبت شد.');
+        alert('✅ نوبت بعدی در تقویم رزرو شد و به کارتابل مراجعه‌کننده ارسال گردید.');
+        loadAdminPanel();
     }
 
     async function delApp(id) {
