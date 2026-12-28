@@ -39,6 +39,13 @@
         .time-item.booked { color: #ef4444; text-decoration: line-through; pointer-events: none; font-size: 0.75rem; }
         .card { border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #f8fafc; font-size: 0.88rem; }
         .badge { display: inline-block; background: #dbeafe; color: var(--primary); padding: 3px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; }
+          .card-top { display: flex; justify-content: space-between; align-items: flex-start; position: relative; }
+        .card-ham-btn { background: #e2e8f0; border: none; border-radius: 6px; padding: 4px 9px; font-size: 1.1rem; cursor: pointer; color: #1e293b; }
+        .card-menu { position: absolute; top: 32px; left: 0; width: 220px; background: #1e293b; color: #fff; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.2); z-index: 50; overflow: hidden; }
+        .card-menu div { padding: 10px 12px; font-size: 0.82rem; border-bottom: 1px solid #334155; cursor: pointer; }
+        .card-menu div:hover { background: #334155; }
+        .sub-box { margin-top: 10px; padding-top: 8px; border-top: 1px dashed #cbd5e1; }
+
     </style>
 </head>
 <body>
@@ -193,7 +200,8 @@
         </div>
 
         <div id="adm-search-box" class="form-group hidden">
-            <input type="tel" id="adm-search-nid" oninput="loadAdminPanel()" placeholder="🔍 جستجو در سوابق بر اساس کد ملی...">
+        <div id="adm-search-box" class="form-group hidden">
+            <input type="text" id="adm-search-nid" oninput="loadAdminPanel()" placeholder="🔍 جستجو با کد ملی یا شماره جلسه (مثلاً: جلسه 1)...">
         </div>
 
         <div id="admin-list"></div>
@@ -464,46 +472,66 @@
 
     let adminAppsCache = {};
 
+    let adminAppsCache = {};
+
     async function loadAdminPanel() {
         const list = document.getElementById('admin-list');
         list.innerHTML = 'در حال دریافت اطلاعات...';
-        let query = db.from('mobin_appointments').select('*').eq('status', adminCurrentTab).order('id', { ascending: false });
-
-        if (adminCurrentTab === 'approved') {
-            const searchNid = document.getElementById('adm-search-nid').value.trim();
-            if (searchNid) query = query.ilike('national_id', '%' + searchNid + '%');
-        }
-
-        const { data: apps, error } = await query;
+        const { data: apps, error } = await db.from('mobin_appointments').select('*').order('id', { ascending: true });
         if (error) { list.innerHTML = 'خطا: ' + error.message; return; }
-        if (!apps || !apps.length) {
-            list.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">موردی در این بخش یافت نشد.</div>';
-            return;
+
+        // شماره‌گذاری جلسات هر مراجعه‌کننده بر اساس کد ملی به ترتیب تاریخ ثبت
+        const sessionCounter = {};
+        (apps || []).forEach(item => {
+            const key = item.national_id || item.phone;
+            sessionCounter[key] = (sessionCounter[key] || 0) + 1;
+            item.session_num = sessionCounter[key];
+        });
+
+        let filtered = (apps || []).filter(a => a.status === adminCurrentTab).reverse();
+        if (adminCurrentTab === 'approved') {
+            const q = document.getElementById('adm-search-nid').value.trim();
+            if (q) filtered = filtered.filter(a => (a.national_id && a.national_id.includes(q)) || ('جلسه ' + a.session_num).includes(q) || String(a.session_num) === q);
         }
+
+        if (!filtered.length) { list.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">موردی یافت نشد.</div>'; return; }
 
         list.innerHTML = '';
         adminAppsCache = {};
-        apps.forEach(a => {
+        filtered.forEach(a => {
             adminAppsCache[a.id] = a;
             const c = document.createElement('div');
             c.className = 'card';
-            let html = '<strong>' + a.name + '</strong> <small>(کد ملی: ' + (a.national_id || '-') + ' | 📞 ' + a.phone + ')</small><br>' +
-                       '<span class="badge" style="margin-top:5px;">📅 ' + a.day + ' - ' + a.time + '</span>' +
-                       '<p style="margin:6px 0;"><strong>بابت:</strong> ' + (a.reason || '-') + '</p>';
-
             if (adminCurrentTab === 'pending') {
-                html += '<button id="nv-date-btn-' + a.id + '" class="btn btn-outline" style="padding:6px; font-size:0.8rem; margin-bottom:6px;" onclick="openAdminPicker(' + a.id + ')">📅 تعیین تاریخ/ساعت نوبت بعدی (اختیاری)</button>' +
-                        '<input type="text" id="nv-' + a.id + '" placeholder="پیام یا شرح نوبت بعدی برای کارتابل مراجعه‌کننده...">' +
-                        '<div style="display:flex; gap:6px; margin-top:6px;">' +
-                        '<button class="btn" style="padding:6px; font-size:0.8rem; background:#16a34a;" onclick="approveAndNext(' + a.id + ')">✅ تایید نوبت و انتقال به سوابق</button>' +
-                        '<button class="btn" style="padding:6px; font-size:0.8rem; background:#ef4444;" onclick="delApp(' + a.id + ')">رد / حذف</button></div>';
+                c.innerHTML = '<strong>' + a.name + '</strong> <small>(کد ملی: ' + (a.national_id || '-') + ' | 📞 ' + a.phone + ')</small><br>' +
+                              '<span class="badge" style="margin-top:5px;">📅 ' + a.day + ' - ' + a.time + '</span>' +
+                              '<p style="margin:6px 0;"><strong>بابت:</strong> ' + (a.reason || '-') + '</p>' +
+                              '<button id="nv-date-btn-' + a.id + '" class="btn btn-outline" style="padding:6px; font-size:0.8rem; margin-bottom:6px;" onclick="openAdminPicker(' + a.id + ')">📅 تعیین تاریخ/ساعت نوبت بعدی (اختیاری)</button>' +
+                              '<input type="text" id="nv-' + a.id + '" placeholder="پیام یا شرح نوبت بعدی برای کارتابل مراجعه‌کننده...">' +
+                              '<div style="display:flex; gap:6px; margin-top:6px;">' +
+                              '<button class="btn" style="padding:6px; font-size:0.8rem; background:#16a34a;" onclick="approveAndNext(' + a.id + ')">✅ تایید نوبت و انتقال به سوابق</button>' +
+                              '<button class="btn" style="padding:6px; font-size:0.8rem; background:#ef4444;" onclick="delApp(' + a.id + ')">رد / حذف</button></div>';
             } else {
-                html += '<div style="margin-top:8px; border-top:1px dashed #cbd5e1; padding-top:8px;">' +
-                        '<label style="font-size:0.8rem; color:#0f766e;">📝 شرح و گزارش جلسه (پرونده داخلی مدیر):</label>' +
-                        '<input type="text" id="snote-' + a.id + '" value="' + (a.session_note || '') + '" placeholder="خلاصه اتفاقات و تصمیمات این جلسه را بنویسید...">' +
-                        '<button class="btn" style="padding:6px; font-size:0.8rem; margin-top:5px;" onclick="saveSessionNote(' + a.id + ')">ذخیره شرح جلسه</button></div>';
+                c.innerHTML = '<div class="card-top"><div><strong>' + a.name + '</strong> <span class="badge" style="background:#e0e7ff;color:#1e40af;">جلسه ' + a.session_num + '</span><br>' +
+                              '<small>کد ملی: ' + (a.national_id || '-') + ' | 📅 ' + a.day + ' (' + a.time + ')</small></div>' +
+                              '<button class="card-ham-btn" onclick="toggleCardMenu(' + a.id + ')">☰</button>' +
+                              '<div id="cmenu-' + a.id + '" class="card-menu hidden">' +
+                              '<div onclick="openCardSub(' + a.id + ', \'next\')">📅 ۱- ثبت نوبت بعدی</div>' +
+                              '<div onclick="openCardSub(' + a.id + ', \'hist\')">📂 ۲- سوابق و گزارش جلسه</div>' +
+                              '<div onclick="openCardSub(' + a.id + ', \'msg\')">💬 ۳- شرح و توضیح برای مراجعه‌کننده</div>' +
+                              '<div onclick="window.location.href=\'tel:' + a.phone + '\'">📞 ۴- تماس با مراجعه‌کننده (' + a.phone + ')</div></div></div>' +
+                              '<div id="csub-' + a.id + '-next" class="sub-box hidden">' +
+                              '<button id="nv-date-btn-' + a.id + '" class="btn btn-outline" style="padding:6px;font-size:0.8rem;" onclick="openAdminPicker(' + a.id + ')">انتخاب تاریخ و ساعت از تقویم</button>' +
+                              '<input type="text" id="nv-' + a.id + '" placeholder="توضیح نوبت بعدی..." style="margin-top:5px;">' +
+                              '<button class="btn" style="padding:6px;font-size:0.8rem;" onclick="bookNextFromHist(' + a.id + ')">ثبت نوبت بعدی</button></div>' +
+                              '<div id="csub-' + a.id + '-hist" class="sub-box hidden">' +
+                              '<label style="font-size:0.8rem;color:#0f766e;">گزارش جلسه ' + a.session_num + ' (بابت: ' + (a.reason || '-') + '):</label>' +
+                              '<input type="text" id="snote-' + a.id + '" value="' + (a.session_note || '') + '" placeholder="شرح اتفاقات این جلسه...">' +
+                              '<button class="btn" style="padding:6px;font-size:0.8rem;" onclick="saveSessionNote(' + a.id + ')">ذخیره گزارش جلسه</button></div>' +
+                              '<div id="csub-' + a.id + '-msg" class="sub-box hidden">' +
+                              '<input type="text" id="cmsg-' + a.id + '" value="' + (a.next_visit || '') + '" placeholder="متن توضیح برای نمایش در کارتابل مراجعه‌کننده...">' +
+                              '<button class="btn" style="padding:6px;font-size:0.8rem;" onclick="sendMsgToUser(' + a.id + ')">ارسال به کارتابل مراجعه‌کننده</button></div>';
             }
-            c.innerHTML = html;
             list.appendChild(c);
         });
     }
@@ -537,6 +565,44 @@
         const { error } = await db.from('mobin_appointments').update({ session_note: txt }).eq('id', id);
         if (error) return alert('خطا: ' + error.message);
         alert('✅ شرح جلسه در پرونده سوابق این مراجعه‌کننده ذخیره شد.');
+    }
+    function toggleCardMenu(id) {
+        const menu = document.getElementById('cmenu-' + id);
+        const isHidden = menu.classList.contains('hidden');
+        document.querySelectorAll('.card-menu').forEach(m => m.classList.add('hidden'));
+        if (isHidden) menu.classList.remove('hidden');
+    }
+
+    function openCardSub(id, type) {
+        document.getElementById('cmenu-' + id).classList.add('hidden');
+        ['next', 'hist', 'msg'].forEach(t => {
+            const box = document.getElementById('csub-' + id + '-' + t);
+            if (box) box.classList.toggle('hidden', t !== type);
+        });
+    }
+
+    async function bookNextFromHist(id) {
+        const app = adminAppsCache[id];
+        const note = document.getElementById('nv-' + id).value.trim();
+        const picked = admPickedMap[id];
+        if (!picked) return alert('لطفاً ابتدا تاریخ و ساعت نوبت بعدی را از تقویم انتخاب کنید.');
+
+        const { error } = await db.from('mobin_appointments').insert([{
+            day: picked.day, time: picked.time, name: app.name, phone: app.phone, national_id: app.national_id,
+            reason: 'نوبت بعدی (تعیین توسط مدیر)',
+            next_visit: note || 'نوبت بعدی شما توسط مدیر مرکز ثبت شد.',
+            status: 'approved'
+        }]);
+        if (error) return alert('خطا در ثبت نوبت: ' + error.message);
+        alert('✅ نوبت بعدی برای ' + app.name + ' در تقویم رزرو شد و به کارتابل ایشان ارسال گردید.');
+        loadAdminPanel();
+    }
+
+    async function sendMsgToUser(id) {
+        const txt = document.getElementById('cmsg-' + id).value.trim();
+        const { error } = await db.from('mobin_appointments').update({ next_visit: txt }).eq('id', id);
+        if (error) return alert('خطا: ' + error.message);
+        alert('✅ شرح و توضیح در کارتابل مراجعه‌کننده ثبت شد.');
     }
 
     async function delApp(id) {
